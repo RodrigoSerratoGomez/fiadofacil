@@ -13,7 +13,12 @@ export const MEDIOS = ['efectivo', 'yape', 'plin', 'transferencia', 'otro'] as c
 const monto = z
   .union([z.number(), z.string()], {
     error: ({ input }) =>
-      input == null || typeof input === 'number' ? VALIDACION.montoMinimo : VALIDACION.montoFormato,
+      // Zod no acepta Infinity como número: es lo que da JSON.parse('1e999')
+      input === Infinity
+        ? VALIDACION.montoMaximo
+        : input == null || typeof input === 'number'
+          ? VALIDACION.montoMinimo
+          : VALIDACION.montoFormato,
   })
   .transform((valor, ctx) => {
     const texto = String(valor).trim();

@@ -135,6 +135,12 @@ describe('U-03 · movimientos', () => {
     expect(errores(nuevoMovimiento, { ...pago, monto })).toEqual({ monto: [mensaje] });
   });
 
+  it('V-04 · un monto enorme en el JSON (1e999)', () => {
+    const monto: unknown = JSON.parse('1e999');
+    expect(errores(nuevoMovimiento, { ...fiado, monto })).toEqual({ monto: [V04] });
+    expect(errores(cambioFiado, { monto })).toEqual({ monto: [V04] });
+  });
+
   it.each([
     [12.5, 1250],
     ['12.50', 1250],
