@@ -1,0 +1,2 @@
+# Lo escribe Prisma: indica el motor de las migraciones
+provider = "postgresql"

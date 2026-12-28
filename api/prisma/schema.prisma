@@ -1,0 +1,77 @@
+// Los CHECK, el índice parcial y las vistas v_fiado y v_cliente están en el SQL de la migración.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generado/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TipoMovimiento {
+  fiado
+  pago
+
+  @@map("tipo_movimiento")
+}
+
+enum MedioPago {
+  efectivo
+  yape
+  plin
+  transferencia
+  otro
+
+  @@map("medio_pago")
+}
+
+enum CampoEditable {
+  monto
+  descripcion
+  fecha_compra
+
+  @@map("campo_editable")
+}
+
+model Cliente {
+  id             Int          @id @default(autoincrement())
+  nombre         String       @db.VarChar(60)
+  nombreBusqueda String       @map("nombre_busqueda") @db.VarChar(60)
+  celular        String       @unique @db.Char(9)
+  creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz()
+  movimientos    Movimiento[]
+
+  @@map("cliente")
+}
+
+/// El id es el número de línea del cuaderno: el orden de todo cálculo (ADR-05)
+model Movimiento {
+  id              Int                @id @default(autoincrement())
+  clienteId       Int                @map("cliente_id")
+  tipo            TipoMovimiento
+  montoCentimos   Int                @map("monto_centimos")
+  descripcion     String             @db.VarChar(120)
+  medio           MedioPago?
+  fechaCompra     DateTime           @map("fecha_compra") @db.Timestamptz()
+  registradoEn    DateTime           @default(now()) @map("registrado_en") @db.Timestamptz()
+  anuladoEn       DateTime?          @map("anulado_en") @db.Timestamptz()
+  motivoAnulacion String?            @map("motivo_anulacion") @db.VarChar(120)
+  cliente         Cliente            @relation(fields: [clienteId], references: [id])
+  cambios         CambioMovimiento[]
+
+  @@map("movimiento")
+}
+
+model CambioMovimiento {
+  id            Int           @id @default(autoincrement())
+  movimientoId  Int           @map("movimiento_id")
+  campo         CampoEditable
+  valorAnterior String        @map("valor_anterior")
+  valorNuevo    String        @map("valor_nuevo")
+  motivo        String?       @db.VarChar(120)
+  creadoEn      DateTime      @default(now()) @map("creado_en") @db.Timestamptz()
+  movimiento    Movimiento    @relation(fields: [movimientoId], references: [id])
+
+  @@map("cambio_movimiento")
+}
