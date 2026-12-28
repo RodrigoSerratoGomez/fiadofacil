@@ -24,5 +24,5 @@ COPY --from=web /app/web/dist web/dist
 USER node
 EXPOSE 3000
 # El API y shared corren como código fuente con tsx (ADR-01)
-# Primero migra la base; exec deja a node recibir las señales
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config api/prisma.config.ts && exec node --import tsx api/src/main.ts"]
+# Migra la base, carga los datos de ejemplo si está vacía y sirve; exec deja a node recibir las señales
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config api/prisma.config.ts && node --import tsx api/prisma/seed.ts && exec node --import tsx api/src/main.ts"]
