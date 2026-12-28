@@ -1,0 +1,32 @@
+name: fiadofacil
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: fiadofacil
+      POSTGRES_PASSWORD: fiadofacil
+      POSTGRES_DB: fiadofacil
+    volumes:
+      # Desde PostgreSQL 18 el volumen va aquí, no en /var/lib/postgresql/data
+      - datos:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'fiadofacil', '-d', 'fiadofacil']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://fiadofacil:fiadofacil@db:5432/fiadofacil
+      SIMULAR_FALLO_PAGOS: ${SIMULAR_FALLO_PAGOS:-0}
+    ports:
+      - '${PUERTO:-3000}:3000'
+
+volumes:
+  datos:
