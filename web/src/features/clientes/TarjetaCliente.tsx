@@ -3,6 +3,7 @@ import type { ClienteListado } from '../../api';
 import { diasDesde, formatearCelular, formatearFecha } from '../../app/formato';
 import { TEXTOS } from '../../textos';
 import { EnlaceBoton } from '../../ui/Boton';
+import { Barra, BarraBoton, TextoCargando } from '../../ui/Estados';
 import { Tarjeta } from '../../ui/Tarjeta';
 
 const T = TEXTOS.clientes;
@@ -12,6 +13,28 @@ function fechaDelCliente({ saldo, ultimoMovimientoEn, saldadaEl, sinMovimientos 
   if (sinMovimientos) return T.sinMovimientos;
   if (saldo > 0) return T.ultimoMovimiento(diasDesde(ultimoMovimientoEn));
   return saldadaEl && T.saldada(formatearFecha(saldadaEl));
+}
+
+/** Mientras carga: los mismos renglones y botones, en gris. */
+export function EsqueletoCliente({ primera }: { primera: boolean }) {
+  return (
+    <Tarjeta role="presentation">
+      <div className="flex justify-between gap-2">
+        <div className="flex flex-1 flex-col gap-0.5">
+          <span className="text-[17px] lg:text-lg">{primera ? <TextoCargando /> : <Barra />}</span>
+          <Barra className="w-2/5" />
+        </div>
+        <span className="w-1/4 text-[17px] lg:text-lg">
+          <Barra className="w-full" />
+        </span>
+      </div>
+      <Barra className="w-4/5" />
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <BarraBoton />
+        <BarraBoton />
+      </div>
+    </Tarjeta>
+  );
 }
 
 export function TarjetaCliente({ cliente }: { cliente: ClienteListado }) {

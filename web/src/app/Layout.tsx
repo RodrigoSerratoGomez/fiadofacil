@@ -57,7 +57,7 @@ export function Layout() {
           e.preventDefault();
           document.querySelector('main')?.focus();
         }}
-        className="sr-only z-20 rounded-[10px] bg-superficie px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-1.5 focus:left-2"
+        className="sr-only z-20 rounded-[10px] bg-superficie font-bold focus:not-sr-only focus:fixed focus:top-1.5 focus:left-2 focus:px-4 focus:py-3"
       >
         {TEXTOS.irAlContenido}
       </a>
@@ -94,7 +94,8 @@ export function Layout() {
       <main
         id="contenido"
         tabIndex={-1}
-        className="flex w-full min-w-0 flex-col gap-4 p-4 outline-none lg:max-w-275 lg:gap-5 lg:px-10 lg:py-8"
+        // En PC usa todo el ancho al lado del menú, hasta 1600 px; si sobra, se reparte a los dos lados
+        className="flex w-full min-w-0 flex-col gap-4 p-4 outline-none lg:mx-auto lg:max-w-400 lg:gap-5 lg:px-10 lg:py-8"
       >
         {enCuenta && <Atras className="hidden self-start text-enlace lg:flex" />}
         <Outlet />

@@ -7,8 +7,9 @@ import { formatearCelular, formatearFecha } from '../../app/formato';
 import { Titulo } from '../../app/Titulo';
 import { TEXTOS } from '../../textos';
 import { Boton, EnlaceBoton } from '../../ui/Boton';
-import { Cargando, ErrorDeCarga } from '../../ui/Estados';
+import { Barra, ErrorDeCarga } from '../../ui/Estados';
 import { VentanaCliente } from '../clientes/VentanaCliente';
+import { CargandoCuenta, DOS_COLUMNAS } from './CargandoCuenta';
 import { CobrarPorWhatsApp } from './CobrarPorWhatsApp';
 import { FormularioMovimiento } from './FormularioMovimiento';
 import { Movimientos } from './Movimientos';
@@ -57,6 +58,7 @@ function Contenido({ id }: { id: number }) {
     // Mientras se anota, una recarga pisaría el saldo provisional; al terminar se vuelve a pedir
     enabled: id > 0 && !anotando,
   });
+  const [estabaEnCache] = useState(data !== undefined);
   const noExiste =
     id === 0 ||
     (error instanceof ErrorApi && ['NO_EXISTE', 'DATOS_INVALIDOS'].includes(error.codigo));
@@ -92,10 +94,13 @@ function Contenido({ id }: { id: number }) {
       <div className="flex items-start justify-between gap-2 lg:items-end">
         <Titulo
           contexto={
-            data &&
-            T.contexto(
-              formatearCelular(data.cliente.celular),
-              formatearFecha(data.cliente.creadoEn),
+            data ? (
+              T.contexto(
+                formatearCelular(data.cliente.celular),
+                formatearFecha(data.cliente.creadoEn),
+              )
+            ) : (
+              <Barra className="w-60" />
             )
           }
         >
@@ -112,16 +117,16 @@ function Contenido({ id }: { id: number }) {
         )}
       </div>
       {data ? (
-        <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-5">
+        <div className={DOS_COLUMNAS}>
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-0 lg:-m-2 lg:max-h-dvh lg:overflow-y-auto lg:p-2">
             <Saldo cuenta={data.cuenta} />
             <CobrarPorWhatsApp cuenta={data} />
-            <FormularioMovimiento cuenta={data} anotando={anotando} />
+            <FormularioMovimiento cuenta={data} anotando={anotando} alLlegar={estabaEnCache} />
           </div>
           <Movimientos cliente={data.cliente} movimientos={data.movimientos} />
         </div>
       ) : (
-        <Cargando textoOculto />
+        <CargandoCuenta />
       )}
       {editando && data && (
         <VentanaCliente cliente={data.cliente} alCerrar={() => setEditando(false)} />

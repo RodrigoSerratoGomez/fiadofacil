@@ -1,10 +1,10 @@
 import { formatearSoles } from '@fiadofacil/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Resumen as Numeros } from '../../api';
 import { TEXTOS } from '../../textos';
-import { ErrorDeCarga } from '../../ui/Estados';
+import { Barra, ErrorDeCarga, TextoCargando } from '../../ui/Estados';
 import { A_CLIENTES, A_FIADOS } from './rutas';
 
 const T = TEXTOS.inicio.resumen;
@@ -21,6 +21,8 @@ const EN_LINEA = 'max-lg:flex-row max-lg:items-center';
 const NEUTRO = 'border-borde bg-superficie';
 const LIMA = 'border-acento bg-acento text-sobre-acento';
 const VALOR = 'text-[22px] leading-tight font-extrabold lg:text-[26px] xl:text-[30px]';
+const VALOR_GRANDE =
+  'text-[32px] leading-[1.05] font-extrabold tracking-[-0.02em] whitespace-nowrap lg:text-[26px] xl:text-[30px] lg:leading-tight';
 
 function Etiqueta({ children, enlace }: { children: ReactNode; enlace?: boolean }) {
   return (
@@ -32,17 +34,14 @@ function Etiqueta({ children, enlace }: { children: ReactNode; enlace?: boolean 
 }
 
 function Cargando() {
-  const barra = <span className="h-6 w-1/2 rounded-md bg-superficie-2 motion-safe:animate-pulse" />;
   return (
     <div role="status" className={CUADRICULA}>
       {[ANCHO, '', '', `${ANCHO} ${EN_LINEA}`].map((ancho, i) => (
-        <div key={i} className={`min-h-25 lg:min-h-30 ${NUMERO} ${NEUTRO} ${ancho}`}>
-          {i === 0 ? (
-            <span className="text-secundario">{TEXTOS.cargando}</span>
-          ) : (
-            <span className="h-4 w-4/5 rounded-md bg-superficie-2 motion-safe:animate-pulse" />
-          )}
-          {barra}
+        <div key={i} className={`min-h-25 lg:max-[85rem]:min-h-30 ${NUMERO} ${NEUTRO} ${ancho}`}>
+          <span className="flex-1 leading-[1.3]">{i === 0 ? <TextoCargando /> : <Barra />}</span>
+          <span className={`${i === 0 ? VALOR_GRANDE : VALOR} ${i === 3 ? 'max-lg:w-1/5' : ''}`}>
+            <Barra className={i === 3 ? 'w-full lg:w-2/5' : 'w-2/5'} />
+          </span>
         </div>
       ))}
     </div>
@@ -51,7 +50,6 @@ function Cargando() {
 
 /** Los 4 números de RN-27. */
 export function Resumen({ consulta }: { consulta: UseQueryResult<Numeros> }) {
-  const bloque = useRef<HTMLElement>(null);
   const { data, error, refetch } = consulta;
 
   const mostrar = () => {
@@ -61,8 +59,8 @@ export function Resumen({ consulta }: { consulta: UseQueryResult<Numeros> }) {
           titulo={T.errorDeCarga}
           detalle={TEXTOS.revisaConexion}
           alReintentar={() => {
-            // El botón desaparece: el foco pasa al bloque (N-7)
-            bloque.current?.focus();
+            // El botón desaparece: el foco pasa al título, que está justo encima y tiene nombre (N-7)
+            document.querySelector<HTMLElement>('main h1')?.focus();
             void refetch();
           }}
         />
@@ -74,9 +72,7 @@ export function Resumen({ consulta }: { consulta: UseQueryResult<Numeros> }) {
           <span className="font-semibold">
             <Etiqueta enlace>{T.porCobrar}</Etiqueta>
           </span>
-          <span className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.02em] whitespace-nowrap lg:text-[26px] xl:text-[30px] lg:leading-tight">
-            {formatearSoles(data.totalPorCobrar)}
-          </span>
+          <span className={VALOR_GRANDE}>{formatearSoles(data.totalPorCobrar)}</span>
         </Link>
         <Link to={A_CLIENTES} className={`${NUMERO} ${NEUTRO}`}>
           <span className="text-secundario">
@@ -101,9 +97,5 @@ export function Resumen({ consulta }: { consulta: UseQueryResult<Numeros> }) {
     );
   };
 
-  return (
-    <section ref={bloque} tabIndex={-1} className="rounded-[14px] lg:col-span-2">
-      {mostrar()}
-    </section>
-  );
+  return <section className="lg:col-span-2">{mostrar()}</section>;
 }

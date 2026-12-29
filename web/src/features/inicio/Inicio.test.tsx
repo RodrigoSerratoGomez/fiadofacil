@@ -176,7 +176,8 @@ describe('C-04 · los dos bloques son independientes', () => {
 
     resumen = () => RESUMEN;
     await userEvent.click(contenido().getByRole('button', { name: 'Reintentar' }));
-    expect(document.activeElement).not.toBe(document.body);
+    // El foco pasa a algo con nombre para el lector de pantalla
+    expect(document.activeElement).toBe(contenido().getByRole('heading', { name: 'Inicio' }));
     await contenido().findByText('S/ 1,245.50');
     expect(contenido().queryByRole('alert')).toBeNull();
     expect(pedidos).toMatchObject({ resumen: 2, fiados: { length: 1 } });

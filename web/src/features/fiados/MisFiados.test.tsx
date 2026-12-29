@@ -268,4 +268,17 @@ describe('Mis fiados · carga, error y vacíos (N-6)', () => {
     abrir(`/fiados${query}`);
     expect(await screen.findByText(texto)).toBeTruthy();
   });
+
+  it('N-7: en PC se llega a «Nuevo fiado» antes que a los filtros y en el celular, después', async () => {
+    abrir();
+    await screen.findByRole('searchbox');
+    const [enPc, enCelular, ...otros] = screen.getAllByRole('button', { name: 'Nuevo fiado' });
+    expect(otros).toEqual([]);
+    // jsdom no aplica el CSS: el orden del foco es el del DOM, y la clase dice en qué ancho se ve
+    expect(enPc?.className).toContain('max-lg:hidden');
+    expect(enCelular?.className).toMatch(/(^| )lg:hidden/);
+    const filtros = screen.getByRole('searchbox');
+    expect(enPc?.compareDocumentPosition(filtros)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(enCelular?.compareDocumentPosition(filtros)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  });
 });

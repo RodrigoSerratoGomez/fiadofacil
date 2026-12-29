@@ -57,16 +57,24 @@ interface Envio {
   datos: Datos;
   /** Los movimientos que ya estaban antes de enviarlo: uno igual no cuenta. */
   conocidos: ReadonlySet<number>;
-  /** Los T-79 que lo dieron por fallido: se quitan si la cuenta ya lo muestra. */
-  avisos: number[];
+  /** Ya se dijo que falló. */
+  conError: boolean;
+}
+
+interface Pendientes {
+  sinRespuesta: Envio | null;
+  /** Los T-79 de cada pago o fiado: se quitan si la cuenta ya lo muestra o si se anota con éxito. */
+  fallidos: { datos: Datos; aviso: number }[];
 }
 
 /** Por cliente, y fuera del formulario: siguen ahí al salir de la cuenta y volver. */
-const enviosSinRespuesta = new WeakMap<QueryClient, Map<number, Envio>>();
-function sinRespuestaDe(consultas: QueryClient) {
-  const envios = enviosSinRespuesta.get(consultas) ?? new Map<number, Envio>();
-  enviosSinRespuesta.set(consultas, envios);
-  return envios;
+const porCliente = new WeakMap<QueryClient, Map<number, Pendientes>>();
+function pendientesDe(consultas: QueryClient, clienteId: number) {
+  const clientes = porCliente.get(consultas) ?? new Map<number, Pendientes>();
+  porCliente.set(consultas, clientes);
+  const pendientes = clientes.get(clienteId) ?? { sinRespuesta: null, fallidos: [] };
+  clientes.set(clienteId, pendientes);
+  return pendientes;
 }
 
 function encontrar({ datos, conocidos }: Envio, { movimientos }: CuentaCliente) {
@@ -86,6 +94,8 @@ function encontrar({ datos, conocidos }: Envio, { movimientos }: CuentaCliente) 
 export interface Anotado {
   movimiento: MovimientoAnotado;
   datos: Datos;
+  /** Si se descubrió en la cuenta después de darlo por fallido: con un error en el formulario o con T-79. */
+  antes?: 'error' | 'T-79' | undefined;
 }
 
 /** La fecha solo cuenta si se cambió a mano. */
@@ -95,6 +105,13 @@ export const esLoMismo = (a: Datos, b: Datos) =>
   a.descripcion.trim() === b.descripcion.trim() &&
   (a.fechaCompra === b.fechaCompra || (!a.fechaAMano && !b.fechaAMano)) &&
   (a.tipo === 'fiado' || b.tipo === 'fiado' || a.medio === b.medio);
+
+/** T-80 con la descripción, que dice cuál es. */
+export const pagoDescubierto = ({
+  monto,
+  descripcion,
+}: Pick<MovimientoAnotado, 'monto' | 'descripcion'>) =>
+  TEXTOS.anotar.pagoDescubierto(formatearSoles(monto), descripcion);
 
 export const claveAnotar = (clienteId: number) => ['anotar', clienteId];
 
@@ -106,7 +123,7 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
   const consultas = useQueryClient();
   const { avisar, cerrar } = useAvisos();
   const queryKey = ['cuenta', clienteId];
-  const sinRespuesta = sinRespuestaDe(consultas);
+  const pendientes = pendientesDe(consultas, clienteId);
 
   const enLaCuenta = useRef(false);
   useEffect(() => {
@@ -126,24 +143,36 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
       return { ...antes, ...calcularCuenta(nuevo ? [...otros, nuevo] : otros) };
     });
 
+  /** Quita los T-79 de ese pago o fiado, y dice si había alguno. */
+  const quitarFallidos = (datos: Datos) => {
+    const suyos = pendientes.fallidos.filter((fallido) => esLoMismo(fallido.datos, datos));
+    pendientes.fallidos = pendientes.fallidos.filter((fallido) => !suyos.includes(fallido));
+    for (const { aviso } of suyos) cerrar(aviso);
+    return suyos.length > 0;
+  };
+
   /**
    * Si la cuenta ya muestra el envío que no tuvo respuesta, queda resuelto y se olvida (E2.3 §5):
    * lo que se envíe después es otro movimiento, aunque sea igual.
    */
   const resolver = (cuenta: CuentaCliente): Anotado | undefined => {
-    const envio = sinRespuesta.get(clienteId);
+    const envio = pendientes.sinRespuesta;
     const movimiento = envio && encontrar(envio, cuenta);
     if (!movimiento) return undefined;
-    sinRespuesta.delete(clienteId);
-    envio.avisos.forEach(cerrar);
-    return { movimiento, datos: envio.datos };
+    pendientes.sinRespuesta = null;
+    const { datos, conError } = envio;
+    return {
+      movimiento,
+      datos,
+      antes: quitarFallidos(datos) ? 'T-79' : conError ? 'error' : undefined,
+    };
   };
 
   const enviar = async (datos: Datos): Promise<Anotado> => {
     const conocidos = new Set(
       consultas.getQueryData<CuentaCliente>(queryKey)?.movimientos.map(({ id }) => id),
     );
-    if (sinRespuesta.has(clienteId)) {
+    if (pendientes.sinRespuesta) {
       const cuenta = await api.cuenta(clienteId).catch(() => {
         throw ErrorApi.sinRespuesta();
       });
@@ -152,7 +181,7 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
         consultas.setQueryData(queryKey, cuenta);
         return anterior;
       }
-      sinRespuesta.delete(clienteId);
+      pendientes.sinRespuesta = null;
       for (const { id } of cuenta.movimientos) conocidos.add(id);
     }
 
@@ -162,28 +191,27 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
     } catch (error) {
       if (!(error instanceof ErrorApi && error.sinRespuesta)) throw error;
       // Se recuerda aunque ahora no esté: el servidor podría terminar de guardarlo después
-      sinRespuesta.set(clienteId, { datos, conocidos, avisos: [] });
+      const envio: Envio = { datos, conocidos, conError: false };
+      pendientes.sinRespuesta = envio;
       const cuenta = await api.cuenta(clienteId).catch(() => null);
-      if (!cuenta) throw error;
-      consultas.setQueryData(queryKey, cuenta);
-      const anotado = resolver(cuenta);
-      if (!anotado) throw error;
-      return anotado;
+      if (cuenta) consultas.setQueryData(queryKey, cuenta);
+      const anotado = cuenta && resolver(cuenta);
+      if (anotado) return anotado;
+      envio.conError = true;
+      throw error;
     }
   };
 
   /** T-79: ya salió de la cuenta y el formulario no guarda lo que escribió. */
   const avisarSiSalio = (datos: Datos) => {
     if (enLaCuenta.current) return;
-    const id = avisar({
+    const aviso = avisar({
       tipo: 'error',
       titulo: TEXTOS.anotar.falloAlSalir[datos.tipo](nombre),
       detalle: `${formatearSoles(centimosDe(datos))} · ${datos.descripcion.trim()}`,
       enlace: { a: `/clientes/${clienteId}`, texto: TEXTOS.anotar.verSuCuenta },
     });
-    // El que espera respuesta puede ser otro: este aviso no es suyo
-    const envio = sinRespuesta.get(clienteId);
-    if (envio && esLoMismo(envio.datos, datos)) envio.avisos.push(id);
+    pendientes.fallidos.push({ datos, aviso });
   };
 
   const { mutate } = useMutation({
@@ -194,8 +222,12 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
       await consultas.cancelQueries({ queryKey });
       if (datos.tipo === 'pago') cambiarCuenta(provisional(datos));
     },
-    onSuccess: ({ movimiento, datos: anotados }, datos) => {
+    onSuccess: ({ movimiento, datos: anotados, antes }, datos) => {
       cambiarCuenta(movimiento);
+      quitarFallidos(anotados);
+      // Si ya se había dado por fallido, T-80 lo corrige donde esté la persona
+      if (antes && anotados.tipo === 'pago' && !enLaCuenta.current)
+        avisar({ tipo: 'exito', titulo: pagoDescubierto(movimiento) });
       // Se descubrió el envío anterior: este no salió
       if (!esLoMismo(anotados, datos)) avisarSiSalio(datos);
     },

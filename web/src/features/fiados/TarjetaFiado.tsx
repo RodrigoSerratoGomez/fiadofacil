@@ -3,6 +3,7 @@ import type { FiadoListado } from '../../api';
 import { formatearCelular, formatearFechaCorta, formatearFechaHora } from '../../app/formato';
 import { TEXTOS } from '../../textos';
 import { EnlaceBoton } from '../../ui/Boton';
+import { Barra, BarraBoton, TextoCargando } from '../../ui/Estados';
 import { Icono } from '../../ui/Icono';
 import { Tarjeta } from '../../ui/Tarjeta';
 
@@ -15,6 +16,35 @@ const COLORES = {
   pagado: 'bg-pagado-fondo text-pagado',
   anulado: 'bg-anulado-fondo text-anulado',
 } as const;
+
+/** Mientras carga: los mismos renglones y botones, en gris. */
+export function EsqueletoFiado({ primera }: { primera: boolean }) {
+  return (
+    <Tarjeta role="presentation">
+      <div className="flex justify-between gap-2 text-[17px] lg:text-lg">
+        <span className="flex-1">{primera ? <TextoCargando /> : <Barra />}</span>
+        <span className="w-1/4">
+          <Barra className="w-full" />
+        </span>
+      </div>
+      <Barra />
+      <span className="py-0.5">
+        <Barra className="w-2/5" />
+      </span>
+      <div>
+        <Barra className="w-4/5" />
+        {/* En tarjetas angostas, la fecha ocupa dos renglones */}
+        <div className="min-[85rem]:hidden">
+          <Barra className="w-2/5" />
+        </div>
+      </div>
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <BarraBoton />
+        <BarraBoton />
+      </div>
+    </Tarjeta>
+  );
+}
 
 /** La tarjeta completa (E2.3 §3). */
 export function TarjetaFiado({ fiado }: { fiado: FiadoListado }) {

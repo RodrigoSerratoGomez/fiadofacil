@@ -6,7 +6,7 @@ import { api, type FiadoListado, type Resumen } from '../../api';
 import { formatearDia } from '../../app/formato';
 import { TEXTOS } from '../../textos';
 import { Boton } from '../../ui/Boton';
-import { ErrorDeCarga, Vacio } from '../../ui/Estados';
+import { Barra, ErrorDeCarga, TextoCargando, Vacio } from '../../ui/Estados';
 import { Icono } from '../../ui/Icono';
 
 const T = TEXTOS.inicio.porCobrar;
@@ -47,14 +47,15 @@ function Cargando() {
   return (
     <div role="status" className={CUADRICULA}>
       {Array.from({ length: VISIBLES }, (_, i) => (
-        <div key={i} className={`min-h-26.5 lg:min-h-28.5 justify-between ${TARJETA}`}>
-          {i === 0 ? (
-            <span className="text-secundario">{TEXTOS.cargando}</span>
-          ) : (
-            <span className="h-4 w-3/5 rounded-md bg-superficie-2 motion-safe:animate-pulse" />
-          )}
-          <span className="h-3.5 w-4/5 rounded-md bg-superficie-2 motion-safe:animate-pulse" />
-          <span className="h-3.5 w-2/5 rounded-md bg-superficie-2 motion-safe:animate-pulse" />
+        <div key={i} className={TARJETA}>
+          <div className="flex justify-between gap-2 text-[17px]">
+            <span className="flex-1">{i === 0 ? <TextoCargando /> : <Barra />}</span>
+            <span className="w-1/5">
+              <Barra className="w-full" />
+            </span>
+          </div>
+          <Barra className="w-4/5" />
+          <Barra className="w-2/5" />
         </div>
       ))}
     </div>

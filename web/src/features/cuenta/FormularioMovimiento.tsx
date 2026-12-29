@@ -19,6 +19,7 @@ import {
   claveAnotar,
   erroresDeCampo,
   esLoMismo,
+  pagoDescubierto,
   provisional,
   useAnotar,
   type Anotado,
@@ -46,10 +47,12 @@ interface Props {
   cuenta: CuentaCliente;
   /** Hay un fiado o un pago sin respuesta, aunque se haya enviado antes de salir y volver. */
   anotando: boolean;
+  /** La cuenta estaba en caché: el formulario aparece a la vez que la pantalla. */
+  alLlegar: boolean;
 }
 
 /** El formulario fijo de la cuenta: anota un fiado o, tras confirmarlo, un pago. */
-export function FormularioMovimiento({ cuenta, anotando }: Props) {
+export function FormularioMovimiento({ cuenta, anotando, alLlegar }: Props) {
   const {
     cliente,
     cuenta: { saldo },
@@ -66,6 +69,12 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
   const [registrar] = useState(() => params.get('registrar'));
   const idErrorMedio = useId();
   const [porConfirmar, setPorConfirmar] = useState<DatosPago | null>(null);
+  /** El pago que «Sí, registrar pago» puede enviar. No espera a que se vuelva a dibujar, como `porConfirmar`. */
+  const confirmable = useRef<DatosPago | null>(null);
+  const pedirConfirmacion = (datos: DatosPago | null) => {
+    confirmable.current = datos;
+    setPorConfirmar(datos);
+  };
   // Dos envíos seguidos anotarían lo mismo dos veces. No espera a que se vuelva a dibujar, como `anotando`
   const yaSeAnota = () => consultas.isMutating({ mutationKey: claveAnotar(cliente.id) }) > 0;
   const {
@@ -91,11 +100,16 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
   const { key: visita } = useLocation();
   const sinMovimientos = movimientos.length === 0;
   const alAbrir = useRef(registrar === 'pago' || registrar === 'fiado');
+  const recienLlega = useRef(alLlegar);
   useEffect(() => {
     // Sin movimientos, también (E2.3 §5), y cada vez que se llega: «Ver su cuenta» puede llevar a esta misma
     const empiezaEnMonto = alAbrir.current || sinMovimientos;
+    // Al llegar, el foco sigue en lo que se pulsó (el menú, «← Atrás»). Si la cuenta tardó y la persona
+    // ya avanzó con Tab, no se le quita
+    const sinUsar = recienLlega.current || document.activeElement?.matches('body, main, h1');
     alAbrir.current = false;
-    if (empiezaEnMonto && document.activeElement?.matches('body, main, h1')) setFocus('monto');
+    recienLlega.current = false;
+    if (empiezaEnMonto && sinUsar) setFocus('monto');
   }, [visita, sinMovimientos, setFocus]);
 
   const fechaTocada = Boolean(dirtyFields.fechaCompra);
@@ -137,22 +151,29 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
       ? { ...escrito, tipo: elegido, medio: getValues('medio') ?? 'efectivo' }
       : { ...escrito, tipo: elegido };
   };
-  const sigueEscrito = (datos: Datos) => esLoMismo(datos, loEscrito());
+  /** Con un monto que no es válido no es lo mismo: «20.005» no son S/ 20.05. */
+  const sigueEscrito = (datos: Datos) => {
+    const escrito = loEscrito();
+    return nuevoMovimiento.safeParse(escrito).success && esLoMismo(datos, escrito);
+  };
 
-  /** T-80. Si se confirmaba otro pago, la descripción aclara cuál es el que se registró. */
-  const avisarExito = (
-    { tipo: anotado, monto, descripcion }: Anotado['movimiento'],
-    seConfirmabaOtro: boolean,
-  ) => {
+  /** T-80. La descripción aclara cuál se registró si se confirmaba otro o si reemplaza a un error de antes. */
+  const avisarExito = ({ movimiento, datos, antes }: Anotado, seConfirmabaOtro: boolean) => {
+    // El último que falló aquí puede ser otro envío, también un fiado
+    const fallido = sinRespuesta.current;
+    const deOtroEnvio = antes !== undefined && !(fallido && esLoMismo(fallido, datos));
     sinRespuesta.current = null;
-    const soles = formatearSoles(monto);
+    const soles = formatearSoles(movimiento.monto);
     const titulo =
-      anotado === 'fiado'
+      movimiento.tipo === 'fiado'
         ? T.fiadoAnotado(soles)
-        : seConfirmabaOtro
-          ? T.pagoDescubierto(soles, descripcion)
+        : seConfirmabaOtro || deOtroEnvio || antes === 'T-79'
+          ? pagoDescubierto(movimiento)
           : T.pagoRegistrado(soles);
-    mostrar({ tipo: 'exito', titulo });
+    quitarAviso();
+    const id = avisar({ tipo: 'exito', titulo });
+    // El que reemplaza a un error de antes no se va al salir de la cuenta
+    if (!deOtroEnvio) aviso.current = id;
   };
 
   // Con la ventana abierta, el foco no puede ir al formulario: espera a que se cierre
@@ -165,9 +186,10 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
 
   const alRecargar = useEffectEvent((recargada: CuentaCliente) => {
     const resuelto = resolver(recargada);
-    // Ya muestra el envío que se quedó sin respuesta: «Reintentar» lo anotaría otra vez.
-    // Si se envió antes de salir y volver, solo importa si justo se está confirmando un pago
-    if (resuelto && (sinRespuesta.current || porConfirmar)) {
+    // Ya muestra el envío que se quedó sin respuesta, de esta visita o de otra: «Reintentar» o
+    // «Sí, registrar pago» lo anotarían otra vez
+    if (resuelto) {
+      confirmable.current = null;
       const eraEste = sigueEscrito(resuelto.datos);
       // El otro puede estar en la ventana, o ya confirmado y sin salir porque no se pudo mirar la cuenta
       const fallido = sinRespuesta.current;
@@ -177,14 +199,14 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
       if (porConfirmar) {
         // Si era de otro pago, sigue escrito para confirmarlo con la deuda de ahora
         alCerrarseAMonto.current = true;
-        setPorConfirmar(null);
+        pedirConfirmacion(null);
       } else if (eraEste) setFocus('monto');
       if (eraEste) reset(limpio());
-      avisarExito(resuelto.movimiento, seConfirmabaOtro);
+      avisarExito(resuelto, seConfirmabaOtro);
       if (eraEste) return;
     }
     // La deuda bajó con la confirmación abierta y el pago ya no cabe
-    if (porConfirmar && !cabeEnLaDeuda(porConfirmar)) setPorConfirmar(null);
+    if (porConfirmar && !cabeEnLaDeuda(porConfirmar)) pedirConfirmacion(null);
   });
   useEffect(() => {
     if (!anotando) alRecargar(cuenta);
@@ -196,12 +218,13 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
     // «Reintentar» llega aquí sin pasar por la confirmación
     if (datos.tipo === 'pago' && !cabeEnLaDeuda(datos)) return;
     mutate(datos, {
-      onSuccess: ({ movimiento, datos: anotados }) => {
+      onSuccess: (anotado) => {
+        const { datos: anotados } = anotado;
         // Antes de `reset`, que olvida los campos hasta que se vuelven a dibujar
         setFocus('monto');
         // Si lo anotado fue un envío anterior y ya se escribió otra cosa, eso se conserva
         if (sigueEscrito(anotados)) reset(limpio());
-        avisarExito(movimiento, datos.tipo === 'pago' && !esLoMismo(anotados, datos));
+        avisarExito(anotado, datos.tipo === 'pago' && !esLoMismo(anotados, datos));
       },
       onError: (error) => {
         sinRespuesta.current = error instanceof ErrorApi && error.sinRespuesta ? datos : null;
@@ -245,12 +268,15 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
     const datos = loEscrito();
     if (datos.tipo === 'fiado') return anotar(datos);
     quitarAviso();
-    if (cabeEnLaDeuda(datos)) setPorConfirmar(datos);
+    if (cabeEnLaDeuda(datos)) pedirConfirmacion(datos);
   });
 
   const confirmar = (datos: DatosPago) => {
     // Cerrada ya: con la ventana abierta, el foco no puede ir al formulario
     flushSync(() => setPorConfirmar(null));
+    // La app pudo descubrir el pago justo ahora, con la ventana todavía a la vista: no se envía otra vez
+    if (confirmable.current !== datos) return;
+    confirmable.current = null;
     anotar(datos);
   };
 
@@ -354,7 +380,7 @@ export function FormularioMovimiento({ cuenta, anotando }: Props) {
           saldo={saldo}
           cubre={loQueCubre(movimientos, provisional(porConfirmar))}
           alConfirmar={() => confirmar(porConfirmar)}
-          alCerrar={() => setPorConfirmar(null)}
+          alCerrar={() => pedirConfirmacion(null)}
         />
       )}
     </>

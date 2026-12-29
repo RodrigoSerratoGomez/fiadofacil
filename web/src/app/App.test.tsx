@@ -157,12 +157,27 @@ describe('App · foco al cambiar de pantalla', () => {
 });
 
 describe('App · pantallas de error', () => {
+  /** E2.3 §5: sin menú ni marca, y en este orden: ícono, título, descripción y botón. */
+  const tieneElDiseño = (boton: HTMLElement) => {
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
+    const main = screen.getByRole('main');
+    expect(main.textContent).not.toContain('Fácil');
+    const [icono, texto, ultimo, ...otros] = main.children;
+    expect(icono?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(texto?.firstElementChild).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(ultimo).toBe(boton);
+    expect(otros).toEqual([]);
+  };
+
   it('una dirección que no existe', () => {
     abrir('/no-existe');
     expect(screen.getByRole('alert').textContent).toBe(
       'No encontramos esta páginaRevisa la dirección o vuelve al inicio.',
     );
-    expect(screen.getByRole('link', { name: 'Ir al inicio' }).getAttribute('href')).toBe('/');
+    const boton = screen.getByRole('link', { name: 'Ir al inicio' });
+    expect(boton.getAttribute('href')).toBe('/');
+    tieneElDiseño(boton);
   });
 
   it('un fallo inesperado, sin detalles técnicos', () => {
@@ -178,5 +193,6 @@ describe('App · pantallas de error', () => {
     expect(document.body.textContent).toBe(
       'Algo falló de nuestro ladoInténtalo otra vez en un momento.Reintentar',
     );
+    tieneElDiseño(screen.getByRole('button', { name: 'Reintentar' }));
   });
 });

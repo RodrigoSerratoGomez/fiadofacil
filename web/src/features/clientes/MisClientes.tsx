@@ -8,11 +8,11 @@ import { useFiltrosUrl } from '../../app/useFiltrosUrl';
 import { TEXTOS } from '../../textos';
 import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
-import { Cargando, ErrorDeCarga, Vacio } from '../../ui/Estados';
+import { Barra, CargandoLista, ErrorDeCarga, LISTA, Vacio } from '../../ui/Estados';
 import { Lista, Segmentado } from '../../ui/Filtros';
 import { Icono } from '../../ui/Icono';
 import { Paginacion } from '../../ui/Paginacion';
-import { TarjetaCliente } from './TarjetaCliente';
+import { EsqueletoCliente, TarjetaCliente } from './TarjetaCliente';
 import { VentanaCliente } from './VentanaCliente';
 
 const T = TEXTOS.clientes;
@@ -60,6 +60,14 @@ export function MisClientes() {
   // El botón que se usó desaparece: el foco pasa a la lista (N-7)
   const enfocarResultado = () => resultado.current?.focus();
 
+  /** En PC va junto al título y en el celular, después de los filtros: el foco sigue ese orden (N-7). */
+  const botonNuevo = (className: string) => (
+    <Boton onClick={abrirVentana} className={className}>
+      <Icono nombre="mas" tamano={20} />
+      {T.nuevo}
+    </Boton>
+  );
+
   const mostrarResultado = () => {
     if (!data && error)
       return (
@@ -73,20 +81,22 @@ export function MisClientes() {
           }}
         />
       );
-    if (!data || paginaDeMas) return <Cargando />;
+    if (!data || paginaDeMas) return <CargandoLista tarjeta={EsqueletoCliente} />;
     if (sinClientes)
       return (
-        <button
-          type="button"
-          onClick={abrirVentana}
-          className="flex min-h-43 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-borde-control bg-superficie p-4 lg:max-w-85"
-        >
-          <span className="flex size-12 items-center justify-center rounded-full bg-superficie-2">
-            <Icono nombre="mas" tamano={26} />
-          </span>
-          <span className="text-[19px] font-extrabold">{T.nuevo}</span>
-          <span className="text-secundario">{T.sinClientes}</span>
-        </button>
+        <div className={LISTA}>
+          <button
+            type="button"
+            onClick={abrirVentana}
+            className="flex min-h-43 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-borde-control bg-superficie p-4"
+          >
+            <span className="flex size-12 items-center justify-center rounded-full bg-superficie-2">
+              <Icono nombre="mas" tamano={26} />
+            </span>
+            <span className="text-[19px] font-extrabold">{T.nuevo}</span>
+            <span className="text-secundario">{T.sinClientes}</span>
+          </button>
+        </div>
       );
     if (data.items.length === 0) {
       const { estado, q: buscado } = data.filtros;
@@ -109,7 +119,7 @@ export function MisClientes() {
       );
     }
     return (
-      <ul className="grid gap-3 lg:grid-cols-3">
+      <ul className={LISTA}>
         {data.items.map((cliente) => (
           <li key={cliente.id} className="grid">
             <TarjetaCliente cliente={cliente} />
@@ -124,16 +134,21 @@ export function MisClientes() {
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-5">
         <Titulo
           contexto={
-            resumen.data && resumen.data.totalClientes > 0
-              ? T.contexto(resumen.data.totalClientes, resumen.data.clientesQueDeben)
-              : undefined
+            resumen.isPending ? (
+              <Barra className="w-45" />
+            ) : (
+              resumen.data &&
+              resumen.data.totalClientes > 0 &&
+              T.contexto(resumen.data.totalClientes, resumen.data.clientesQueDeben)
+            )
           }
         >
           {TEXTOS.titulos.clientes}
         </Titulo>
         {!sinClientes && (
           <>
-            <div className="flex flex-col gap-3 lg:col-span-2 lg:row-start-2 lg:grid lg:grid-cols-[2fr_2fr_auto] lg:items-end lg:rounded-[14px] lg:border lg:border-borde lg:bg-superficie lg:px-4 lg:py-3.5">
+            {botonNuevo('max-lg:hidden')}
+            <div className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-[2fr_2fr_auto] lg:items-end lg:rounded-[14px] lg:border lg:border-borde lg:bg-superficie lg:px-4 lg:py-3.5">
               <Campo
                 etiqueta={T.buscador.etiqueta}
                 placeholder={T.buscador.marcador}
@@ -154,13 +169,7 @@ export function MisClientes() {
                 alElegir={(orden) => cambiar({ orden, q: texto })}
               />
             </div>
-            <Boton
-              onClick={abrirVentana}
-              className="min-h-12 lg:col-start-2 lg:row-start-1 lg:min-h-11"
-            >
-              <Icono nombre="mas" tamano={20} />
-              {T.nuevo}
-            </Boton>
+            {botonNuevo('min-h-12 lg:hidden')}
           </>
         )}
       </div>

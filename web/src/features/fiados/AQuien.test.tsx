@@ -62,7 +62,10 @@ afterAll(() => servidor.close());
 const abrir = async () => {
   window.history.pushState(null, '', '/fiados');
   render(<App />);
-  await userEvent.click(screen.getByRole('button', { name: 'Nuevo fiado' }));
+  // Hay dos en el DOM, uno por ancho; en el navegador solo se ve uno
+  const [nuevo] = screen.getAllByRole('button', { name: 'Nuevo fiado' });
+  if (!nuevo) throw new Error('Falta «Nuevo fiado»');
+  await userEvent.click(nuevo);
 };
 const ventana = () => within(screen.getByRole('dialog', { name: '¿A quién le fías?' }));
 const buscador = () => ventana().getByRole('searchbox', { name: 'Buscar cliente' });

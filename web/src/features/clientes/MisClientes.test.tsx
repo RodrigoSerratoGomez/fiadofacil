@@ -379,8 +379,43 @@ describe('Mis clientes · nuevo cliente', () => {
   it('abre la ventana con el foco en Nombre', async () => {
     servidor.use(responder(() => pagina([cliente(1, 'Pepe Pérez')])));
     abrir();
-    await userEvent.click(screen.getByRole('button', { name: 'Nuevo cliente' }));
+    // Hay dos en el DOM, uno por ancho; en el navegador solo se ve uno
+    const [nuevo] = screen.getAllByRole('button', { name: 'Nuevo cliente' });
+    if (!nuevo) throw new Error('Falta «Nuevo cliente»');
+    await userEvent.click(nuevo);
     const ventana = within(screen.getByRole('dialog', { name: 'Nuevo cliente' }));
     expect(document.activeElement).toBe(ventana.getByLabelText('Nombre'));
+  });
+
+  it('N-7: en PC se llega a «Nuevo cliente» antes que a los filtros y en el celular, después', async () => {
+    servidor.use(responder(() => pagina([cliente(1, 'Pepe Pérez')])));
+    abrir();
+    await screen.findByRole('heading', { name: 'Pepe Pérez' });
+    const [enPc, enCelular, ...otros] = screen.getAllByRole('button', { name: 'Nuevo cliente' });
+    expect(otros).toEqual([]);
+    // jsdom no aplica el CSS: el orden del foco es el del DOM, y la clase dice en qué ancho se ve
+    expect(enPc?.className).toContain('max-lg:hidden');
+    expect(enCelular?.className).toMatch(/(^| )lg:hidden/);
+    const filtros = screen.getByRole('searchbox');
+    expect(enPc?.compareDocumentPosition(filtros)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(enCelular?.compareDocumentPosition(filtros)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  });
+
+  it('N-6: mientras carga, tarjetas grises con «Cargando…» a la vista', async () => {
+    const espera = retener();
+    servidor.use(
+      http.get('*/api/clientes', async () => {
+        await espera.respuesta;
+        return HttpResponse.json(pagina([cliente(1, 'Pepe Pérez')]));
+      }),
+    );
+    abrir();
+    const texto = screen.getByText('Cargando…');
+    expect(texto.closest('.sr-only')).toBeNull();
+    expect(texto.closest('[aria-hidden="true"]')).toBeNull();
+    expect(texto.closest('[role="status"]')?.children).toHaveLength(6);
+    espera.soltar();
+    await screen.findByRole('heading', { name: 'Pepe Pérez' });
+    expect(screen.queryByText('Cargando…')).toBeNull();
   });
 });
