@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { retener } from '../../pruebas/retener';
 import '../../pruebas/ventanas';
 import { VentanaCliente } from './VentanaCliente';
 
@@ -53,16 +54,18 @@ describe('Nuevo cliente', () => {
 
   it('envía lo que se escribió, una sola vez, y abre la cuenta en «Fiado»', async () => {
     const cuerpos: unknown[] = [];
+    const { respuesta, soltar } = retener();
     servidor.use(
       http.post('*/api/clientes', async ({ request }) => {
         cuerpos.push(await request.json());
-        await delay(50);
+        await respuesta;
         return HttpResponse.json({ cliente: { ...pepe, id: 31 } }, { status: 201 });
       }),
     );
     abrir();
     await userEvent.type(nombre(), ' Pepe  Pérez');
     await userEvent.type(celular(), '987 654 321{Enter}{Enter}');
+    soltar();
     await waitFor(() => expect(direccion()).toBe('/clientes/31?registrar=fiado'));
     expect(cuerpos).toEqual([{ nombre: ' Pepe  Pérez', celular: '987 654 321' }]);
   });
@@ -128,6 +131,48 @@ describe('Editar datos', () => {
     expect(boton().disabled).toBe(false);
     await userEvent.type(nombre(), '{Backspace}');
     expect(boton().disabled).toBe(true);
+  });
+
+  it('lo que se guardaría igual no cuenta como un cambio', async () => {
+    abrir(pepe);
+    await userEvent.type(nombre(), ' ');
+    await userEvent.clear(celular());
+    await userEvent.type(celular(), '987 654 321');
+    expect(boton().disabled).toBe(true);
+    // Vacío sí es un cambio: se puede pulsar y dice qué falta
+    await userEvent.clear(nombre());
+    expect(boton().disabled).toBe(false);
+  });
+
+  it('mientras guarda dice «Guardando…» y no se puede cerrar; con el error, sí', async () => {
+    const { respuesta, soltar } = retener();
+    servidor.use(
+      http.patch('*/api/clientes/7', async () => {
+        await respuesta;
+        return new HttpResponse(null, { status: 502 });
+      }),
+    );
+    abrir(pepe);
+    await userEvent.type(nombre(), ' Ríos{Enter}');
+    await screen.findByRole('button', { name: 'Guardando…' });
+    const ventana = screen.getByRole('dialog');
+    const intentar = () => {
+      const esc = createEvent.keyDown(ventana, { key: 'Escape' });
+      const cancelar = createEvent('cancel', ventana, { cancelable: true });
+      fireEvent(ventana, esc);
+      fireEvent(ventana, cancelar);
+      return [esc.defaultPrevented, cancelar.defaultPrevented];
+    };
+    expect(intentar()).toEqual([true, true]);
+    expect(ventana.getAttribute('closedby')).toBe('none');
+    expect(screen.getByLabelText('Cerrar').className).toContain('invisible');
+    expect(alCerrar).not.toHaveBeenCalled();
+
+    soltar();
+    await screen.findByRole('alert');
+    expect(intentar()).toEqual([false, false]);
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(alCerrar).toHaveBeenCalled();
   });
 
   it('guarda y se cierra sin cambiar de pantalla', async () => {

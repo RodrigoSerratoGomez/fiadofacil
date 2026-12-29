@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
+import { NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import { TEXTOS } from '../textos';
 import { Icono, type NombreIcono } from '../ui/Icono';
 import { BotonTema, SelectorTema } from './SelectorTema';
@@ -23,9 +23,14 @@ function Marca() {
 
 function Atras({ className }: { className: string }) {
   const navegar = useNavigate();
-  const { key } = useLocation();
-  // Si se entró por un enlace directo no hay a dónde volver: va a Mis clientes
-  const volver = () => (key === 'default' ? navegar('/clientes') : navegar(-1));
+  // Si se entró por un enlace directo no hay a dónde volver: va a Mis clientes.
+  // Se mira `idx`, que React Router guarda en el historial, porque cambiar de pestaña cambia la `key`
+  const volver = () => {
+    const estado: unknown = window.history.state;
+    const hayAnterior =
+      typeof estado === 'object' && estado !== null && 'idx' in estado && Number(estado.idx) > 0;
+    return hayAnterior ? navegar(-1) : navegar('/clientes');
+  };
   return (
     <button
       type="button"

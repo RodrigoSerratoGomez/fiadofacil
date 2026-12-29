@@ -6,6 +6,8 @@ interface Props {
   titulo: string;
   /** Al cerrar con × o Esc. Quien la abrió deja de mostrarla. */
   alCerrar: () => void;
+  /** Mientras guarda: ni ×, ni Esc, ni el gesto de volver (T-61). */
+  fija?: boolean;
   children: ReactNode;
 }
 
@@ -13,7 +15,7 @@ interface Props {
  * Una ventana (E2.3 §4): se monta para abrirla y se desmonta para cerrarla.
  * El foco va a lo que lleve `data-foco-inicial` y, al cerrar, vuelve al botón que la abrió.
  */
-export function Dialogo({ titulo, alCerrar, children }: Props) {
+export function Dialogo({ titulo, alCerrar, fija = false, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
 
@@ -30,6 +32,14 @@ export function Dialogo({ titulo, alCerrar, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={id}
+      {...(fija && { closedby: 'none' })}
+      // Sin `closedby`, un segundo Esc seguido cierra aunque se cancele el primero
+      onKeyDown={(evento) => {
+        if (fija && evento.key === 'Escape') evento.preventDefault();
+      }}
+      onCancel={(evento) => {
+        if (fija) evento.preventDefault();
+      }}
       // StrictMode la cierra y la vuelve a abrir: ese `close` llega con la ventana abierta
       onClose={(evento) => {
         if (!evento.currentTarget.open) alCerrar();
@@ -49,7 +59,7 @@ export function Dialogo({ titulo, alCerrar, children }: Props) {
             type="button"
             aria-label={TEXTOS.cerrar}
             onClick={() => ref.current?.close()}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-superficie-2 text-secundario dark:bg-superficie"
+            className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-superficie-2 text-secundario dark:bg-superficie ${fija ? 'invisible' : ''}`}
           >
             <Icono nombre="cerrar" tamano={20} />
           </button>

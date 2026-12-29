@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ClienteListado, PaginaClientes } from '../../api';
 import { App } from '../../app/App';
+import { retener } from '../../pruebas/retener';
 import '../../pruebas/ventanas';
 
 const cliente = (id: number, nombre: string, datos: Partial<ClienteListado> = {}) => ({
@@ -66,11 +67,12 @@ describe('Mis clientes · búsqueda', () => {
   it('C-01 (N-5): la respuesta vieja de «sal» no pisa la de «salud»', async () => {
     const señales = new Map<string, AbortSignal>();
     const respondidas: string[] = [];
+    const sal = retener();
     servidor.use(
       http.get('*/api/clientes', async ({ request }) => {
         const q = new URL(request.url).searchParams.get('q') ?? '';
         señales.set(q, request.signal);
-        await delay(q === 'salud' ? 50 : q === '' ? 0 : 400);
+        if (q === 'sal') await sal.respuesta;
         respondidas.push(q);
         return HttpResponse.json(pagina([cliente(1, `Cliente de «${q}»`)]));
       }),
@@ -84,6 +86,7 @@ describe('Mis clientes · búsqueda', () => {
 
     await screen.findByText('Cliente de «salud»');
     expect(respondidas).not.toContain('sal');
+    sal.soltar();
     await waitFor(() => expect(respondidas).toContain('sal'));
     await act(() => delay(100));
     expect(screen.getByText('Cliente de «salud»')).toBeTruthy();
@@ -188,10 +191,11 @@ describe('Mis clientes · estados', () => {
   });
 
   it('mientras se actualiza, el vacío sigue hablando de la vista anterior', async () => {
+    const { respuesta, soltar } = retener();
     servidor.use(
       http.get('*/api/clientes', async ({ request }) => {
         const q = new URL(request.url).searchParams.get('q');
-        await delay(q ? 0 : 80);
+        if (!q) await respuesta;
         return HttpResponse.json(pagina(q ? [] : [cliente(1, 'Pepe Pérez')]));
       }),
     );
@@ -201,6 +205,7 @@ describe('Mis clientes · estados', () => {
     await screen.findByText('Actualizando…');
     expect(screen.getByText('No hay clientes que coincidan con «zzz»')).toBeTruthy();
     expect(screen.queryByText('Nadie te debe ahora')).toBeNull();
+    soltar();
     await screen.findByRole('heading', { name: 'Pepe Pérez' });
   });
 
@@ -224,10 +229,11 @@ describe('Mis clientes · estados', () => {
   });
 
   it('al cambiar de filtro se ve «Actualizando…» con la lista anterior', async () => {
+    const { respuesta, soltar } = retener();
     servidor.use(
       http.get('*/api/clientes', async ({ request }) => {
         const todos = request.url.includes('estado=todos');
-        await delay(todos ? 80 : 0);
+        if (todos) await respuesta;
         return HttpResponse.json(pagina([cliente(1, todos ? 'Nueva' : 'Anterior')]));
       }),
     );
@@ -237,6 +243,7 @@ describe('Mis clientes · estados', () => {
     expect(await screen.findByText('Actualizando…')).toBeTruthy();
     expect(screen.getByText('Anterior')).toBeTruthy();
     expect(screen.queryByText('Cargando…')).toBeNull();
+    soltar();
     await screen.findByText('Nueva');
     expect(screen.queryByText('Actualizando…')).toBeNull();
   });
@@ -299,10 +306,12 @@ describe('Mis clientes · lista', () => {
   });
 
   it('con el API lento, una página que no existe nunca muestra un vacío falso', async () => {
+    const { respuesta, soltar } = retener();
     servidor.use(
       http.get('*/api/clientes', async ({ request }) => {
-        await delay(60);
-        return HttpResponse.json(porPagina(new URL(request.url).searchParams));
+        const params = new URL(request.url).searchParams;
+        if (params.get('pagina') === '3') await respuesta;
+        return HttpResponse.json(porPagina(params));
       }),
     );
     abrir('/clientes?pagina=99');
@@ -310,6 +319,7 @@ describe('Mis clientes · lista', () => {
     expect(screen.getByText('Cargando…')).toBeTruthy();
     expect(screen.queryByText('Nadie te debe ahora')).toBeNull();
     expect(screen.queryByText(/^Página/)).toBeNull();
+    soltar();
     await screen.findByRole('heading', { name: 'recientes 3' });
   });
 

@@ -5,10 +5,17 @@ import { Icono } from './Icono';
 import { Tarjeta } from './Tarjeta';
 
 /** Primera carga: el texto y un esqueleto (N-6). */
-export function Cargando({ tarjetas = 4 }: { tarjetas?: number }) {
+export function Cargando({
+  tarjetas = 4,
+  textoOculto = false,
+}: {
+  tarjetas?: number;
+  /** Cuando el título de la pantalla ya dice «Cargando…». */
+  textoOculto?: boolean;
+}) {
   return (
     <div role="status" className="flex flex-col gap-2.5">
-      <p className="text-base font-semibold text-secundario">{TEXTOS.cargando}</p>
+      <p className={textoOculto ? 'sr-only' : 'font-semibold text-secundario'}>{TEXTOS.cargando}</p>
       <div
         aria-hidden="true"
         className="grid gap-2.5 motion-safe:animate-pulse lg:grid-cols-3 lg:gap-3"

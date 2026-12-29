@@ -9,6 +9,47 @@ const formatoFecha = new Intl.DateTimeFormat('es-PE', {
 /** «20/12/2026» */
 export const formatearFecha = (iso: string): string => formatoFecha.format(new Date(iso));
 
+const formatoFechaHora = new Intl.DateTimeFormat('es-PE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'America/Lima',
+});
+
+function partes(fecha: Date) {
+  const valor = Object.fromEntries(
+    formatoFechaHora.formatToParts(fecha).map(({ type, value }) => [type, value]),
+  );
+  return { ...valor, hora: `${valor.hour}:${valor.minute}` } as Record<
+    'day' | 'month' | 'year' | 'hora',
+    string
+  >;
+}
+
+/** «27/12/2026 14:35» */
+export function formatearFechaHora(iso: string): string {
+  const { day, month, year, hora } = partes(new Date(iso));
+  return `${day}/${month}/${year} ${hora}`;
+}
+
+/** «27/12 14:35» */
+export function formatearFechaCorta(iso: string): string {
+  const { day, month, hora } = partes(new Date(iso));
+  return `${day}/${month} ${hora}`;
+}
+
+/** «27/12» */
+export const formatearDia = (iso: string): string => formatearFecha(iso).slice(0, 5);
+
+/** «2026-12-27T14:35», como lo pide un campo `datetime-local`, sin importar la zona del equipo (RN-09). */
+export function ahoraEnLima(ahora = new Date()): string {
+  const { day, month, year, hora } = partes(ahora);
+  return `${year}-${month}-${day}T${hora}`;
+}
+
 /** El día del calendario de Lima, como número. */
 function diaEnLima(fecha: Date): number {
   const [dia, mes, anio] = formatoFecha.format(fecha).split('/').map(Number);
