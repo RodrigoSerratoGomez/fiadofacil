@@ -40,6 +40,10 @@ beforeEach(() =>
     http.get('*/api/resumen', () =>
       HttpResponse.json({ totalClientes: 25, clientesQueDeben: 14, totalPorCobrar: 1 }),
     ),
+    // «Atrás» puede volver a Mis fiados
+    http.get('*/api/fiados', () =>
+      HttpResponse.json({ items: [], filtroCliente: null, pagina: 1, porPagina: 10, total: 0 }),
+    ),
   ),
 );
 afterEach(() => {

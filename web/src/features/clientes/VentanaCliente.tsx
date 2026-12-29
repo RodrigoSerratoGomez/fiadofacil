@@ -18,10 +18,12 @@ const CAMPOS = ['nombre', 'celular'] as const;
 interface Props {
   /** Sin cliente es el alta; con cliente, «Editar datos». */
   cliente?: Pick<Cliente, 'id' | 'nombre' | 'celular'>;
+  /** En el alta, lo que ya se escribió en «¿A quién?» (RN-32). */
+  inicial?: { nombre?: string; celular?: string };
   alCerrar: () => void;
 }
 
-export function VentanaCliente({ cliente, alCerrar }: Props) {
+export function VentanaCliente({ cliente, inicial, alCerrar }: Props) {
   const navegar = useNavigate();
   const consultas = useQueryClient();
   // Dos envíos seguidos crearían un falso «Ya hay un cliente con ese celular»
@@ -35,7 +37,10 @@ export function VentanaCliente({ cliente, alCerrar }: Props) {
   } = useForm({
     // `raw`: al API va lo que se escribió, no la salida del esquema (ADR-02)
     resolver: zodResolver(nuevoCliente, undefined, { raw: true }),
-    defaultValues: { nombre: cliente?.nombre ?? '', celular: cliente?.celular ?? '' },
+    defaultValues: {
+      nombre: cliente?.nombre ?? inicial?.nombre ?? '',
+      celular: cliente?.celular ?? inicial?.celular ?? '',
+    },
   });
 
   // Se compara como se guardaría: un espacio de más no es un cambio

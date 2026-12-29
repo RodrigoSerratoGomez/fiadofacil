@@ -26,7 +26,7 @@ export const TEXTOS = {
       cuentasPorCerrar: 'Cuentas por cerrar',
       errorDeCarga: 'No pudimos cargar el resumen',
     },
-    accesos: { clientes: 'Mis clientes', fiados: 'Mis fiados' },
+    accesos: { clientes: 'Mis clientes', fiados: 'Mis fiados', nuevoFiado: 'Nuevo fiado' },
     porCobrar: {
       titulo: 'Por cobrar, lo último anotado',
       verMas: 'Ver más',
@@ -74,6 +74,47 @@ export const TEXTOS = {
     verTodos: 'Ver todos',
     sinCoincidencias: (busqueda: string) => `No hay clientes que coincidan con «${busqueda}»`,
     errorDeCarga: 'No pudimos cargar tus clientes',
+  },
+  // T-05, T-30 a T-32, T-34, T-35, T-50, T-71 y T-77. Los estados (T-33) están en `movimiento`
+  fiados: {
+    contexto: (porCobrar: number) => `${porCobrar} por cobrar`,
+    buscador: { etiqueta: 'Buscar fiados', marcador: 'Nombre o celular' },
+    filtro: {
+      etiqueta: 'Mostrar',
+      opciones: { 'por-cobrar': 'Por cobrar', pagados: 'Pagados', anulados: 'Anulados' },
+    },
+    orden: {
+      etiqueta: 'Ordenar por',
+      opciones: {
+        recientes: 'Más recientes',
+        antiguos: 'Más antiguos',
+        'mayor-falta': 'Mayor por cobrar',
+      },
+    },
+    delCliente: (nombre: string) => `Cliente: ${nombre}`,
+    quitarFiltro: 'Quitar filtro',
+    anulado: (motivo: string) => `Anulado: ${motivo}`,
+    verCuenta: 'Ver cuenta',
+    registrarPago: 'Registrar pago',
+    nuevo: 'Nuevo fiado',
+    vacios: {
+      'por-cobrar': 'No hay fiados por cobrar',
+      pagados: 'No hay fiados pagados',
+      anulados: 'No hay anulados',
+    },
+    clienteSinPorCobrar: (nombre: string) => `${nombre} no tiene fiados por cobrar`,
+    verSuCuenta: 'Ver su cuenta',
+    verTodos: 'Ver todos',
+    sinCoincidencias: (busqueda: string) => `No hay fiados que coincidan con «${busqueda}»`,
+    errorDeCarga: 'No pudimos cargar tus fiados',
+  },
+  // T-62
+  aQuien: {
+    titulo: '¿A quién le fías?',
+    recientes: 'Clientes recientes',
+    encontrados: (n: number, busqueda: string) =>
+      `${n} ${n === 1 ? 'cliente' : 'clientes'} con «${busqueda}»`,
+    crear: (nombre: string) => (nombre ? `Crear cliente «${nombre}»` : 'Crear cliente'),
   },
   // T-05, T-33, T-40, T-41, T-43 a T-48, T-50 y T-71
   cuenta: {

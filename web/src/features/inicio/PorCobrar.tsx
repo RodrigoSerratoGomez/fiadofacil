@@ -5,7 +5,9 @@ import { Link } from 'react-router';
 import { api, type FiadoListado, type Resumen } from '../../api';
 import { formatearDia } from '../../app/formato';
 import { TEXTOS } from '../../textos';
+import { Boton } from '../../ui/Boton';
 import { ErrorDeCarga, Vacio } from '../../ui/Estados';
+import { Icono } from '../../ui/Icono';
 
 const T = TEXTOS.inicio.porCobrar;
 
@@ -60,7 +62,13 @@ function Cargando() {
 }
 
 /** Los 5 últimos fiados por cobrar (RN-33). El resumen solo sirve para saber si ya hay clientes. */
-export function PorCobrar({ resumen }: { resumen: UseQueryResult<Resumen> }) {
+export function PorCobrar({
+  resumen,
+  alNuevoFiado,
+}: {
+  resumen: UseQueryResult<Resumen>;
+  alNuevoFiado: () => void;
+}) {
   const idTitulo = useId();
   const bloque = useRef<HTMLElement>(null);
   const { data, error, refetch } = useQuery({
@@ -87,7 +95,16 @@ export function PorCobrar({ resumen }: { resumen: UseQueryResult<Resumen> }) {
     const primerResumen = resumen.isPending && resumen.errorUpdateCount === 0;
     if (!data || (items.length === 0 && primerResumen)) return <Cargando />;
     if (items.length === 0)
-      return <Vacio titulo={resumen.data?.totalClientes === 0 ? T.sinClientes : T.nadaPorCobrar} />;
+      return resumen.data?.totalClientes === 0 ? (
+        <Vacio titulo={T.sinClientes} />
+      ) : (
+        <Vacio titulo={T.nadaPorCobrar}>
+          <Boton onClick={alNuevoFiado} className="mt-1.5 min-h-12 lg:self-start">
+            <Icono nombre="mas" tamano={20} />
+            {TEXTOS.inicio.accesos.nuevoFiado}
+          </Boton>
+        </Vacio>
+      );
     return (
       <ul className={CUADRICULA}>
         {items.slice(0, VISIBLES).map((fiado) => (

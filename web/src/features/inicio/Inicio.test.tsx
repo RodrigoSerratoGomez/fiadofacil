@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FiadoListado, PaginaFiados, Resumen } from '../../api';
 import { App } from '../../app/App';
 import { retener } from '../../pruebas/retener';
-import { hoyEnLima } from './hoyEnLima';
+import '../../pruebas/ventanas';
+import { hoyEnLima, useHoyEnLima } from './hoyEnLima';
 
 const RESUMEN: Resumen = {
   totalPorCobrar: 124550,
@@ -58,11 +59,19 @@ const servidor = setupServer(
 );
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
+  servidor.use(
+    http.get('*/api/clientes', () =>
+      HttpResponse.json({ items: [], pagina: 1, porPagina: 5, total: 0, totalSinFiltro: 0 }),
+    ),
+  );
   resumen = () => RESUMEN;
   fiados = () => pagina(6);
   pedidos = { resumen: 0, fiados: [] };
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  servidor.resetHandlers();
+});
 afterAll(() => servidor.close());
 
 const abrir = () => {
@@ -142,14 +151,14 @@ describe('C-04 · Inicio con datos', () => {
     expect(otra?.textContent).toBe('Cliente 2 S/ 6.00Compra 227/12 · Pendiente');
   });
 
-  it('los accesos, sin «Nuevo fiado» todavía', async () => {
+  it('los accesos, y «Nuevo fiado» abre «¿A quién le fías?»', async () => {
     abrir();
     expect(enlace('Mis clientes').getAttribute('href')).toBe(
       '/clientes?estado=con-deuda&orden=recientes',
     );
     expect(enlace('Mis fiados').getAttribute('href')).toBe('/fiados');
-    await lista();
-    expect(contenido().queryByText('Nuevo fiado')).toBeNull();
+    await userEvent.click(contenido().getByRole('button', { name: 'Nuevo fiado' }));
+    expect(screen.getByRole('dialog', { name: '¿A quién le fías?' })).toBeTruthy();
   });
 });
 
@@ -216,6 +225,27 @@ describe('C-04 · sin fiados por cobrar', () => {
     expect(contenido().queryByRole('link', { name: 'Ver más' })).toBeNull();
   });
 
+  it('desde «¡Todo al día!», «Nuevo fiado» también crea al cliente y abre su cuenta', async () => {
+    servidor.use(
+      http.post('*/api/clientes', () =>
+        HttpResponse.json({ cliente: { id: 40, nombre: 'Ana', celular: '987654321' } }),
+      ),
+      http.get('*/api/clientes/40', () => HttpResponse.json(FALLO, { status: 500 })),
+    );
+    abrir();
+    const vacio = (await contenido().findByText(TODO_AL_DIA)).closest('article');
+    if (!vacio) throw new Error('Falta la tarjeta del vacío');
+    await userEvent.click(within(vacio).getByRole('button', { name: 'Nuevo fiado' }));
+    await userEvent.type(screen.getByRole('searchbox'), 'Ana');
+    await userEvent.click(screen.getByRole('button', { name: 'Crear cliente «Ana»' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Celular' }), '987654321{Enter}');
+    await waitFor(() =>
+      expect(window.location.pathname + window.location.search).toBe(
+        '/clientes/40?registrar=fiado',
+      ),
+    );
+  });
+
   it('sin ningún cliente, «Empieza registrando a tu primer cliente», sin pasar por el otro', async () => {
     const espera = retener();
     resumen = () => espera.respuesta.then(() => ({ ...RESUMEN, totalClientes: 0 }));
@@ -245,6 +275,19 @@ describe('La línea de contexto (T-05)', () => {
   it('es la fecha de Lima', () => {
     expect(hoyEnLima(new Date('2026-12-29T04:59:59Z'))).toBe('Lunes 28 de diciembre');
     expect(hoyEnLima(new Date('2026-12-29T05:00:00Z'))).toBe('Martes 29 de diciembre');
+  });
+
+  it('cambia sola al pasar la medianoche de Lima', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-29T04:59:58Z') });
+    try {
+      const { result } = renderHook(() => useHoyEnLima());
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current).toBe('Lunes 28 de diciembre');
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current).toBe('Martes 29 de diciembre');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('va encima del título', () => {
