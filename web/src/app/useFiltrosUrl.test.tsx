@@ -114,6 +114,32 @@ describe('useFiltrosUrl · «Atrás»', () => {
   });
 });
 
+// La URL se actualiza en una transición: lo que se hace enseguida todavía ve la vista anterior
+describe('useFiltrosUrl · dos cambios antes de que se vuelva a dibujar', () => {
+  it('escribir muy rápido sigue siendo una sola vista para «Atrás»', async () => {
+    const hook = abrirClientes('/clientes?estado=todos&pagina=2');
+    const antes = window.history.length;
+    act(() => {
+      for (const q of ['s', 'sa', 'sal']) hook.current.cambiar({ q });
+    });
+    expect(hook.current.filtros).toMatchObject({ q: 'sal', estado: 'todos', pagina: 1 });
+    expect(window.history.length).toBe(antes + 1);
+    await atras();
+    expect(hook.current.filtros).toMatchObject({ q: '', estado: 'todos', pagina: 2 });
+  });
+
+  it('escribir justo después de elegir un filtro no lo pierde', async () => {
+    const hook = abrirClientes('/clientes?estado=con-deuda');
+    act(() => {
+      hook.current.cambiar({ estado: 'todos' });
+      hook.current.cambiar({ q: 'sal' });
+    });
+    expect(hook.current.filtros).toMatchObject({ estado: 'todos', q: 'sal' });
+    await atras();
+    expect(hook.current.filtros).toMatchObject({ estado: 'todos', q: '' });
+  });
+});
+
 describe('useFiltrosUrl · «Atrás» después de editar una búsqueda', () => {
   it.each([{ pagina: 2 }, { estado: 'todos' }] as const)(
     'vuelve a la vista con %o',

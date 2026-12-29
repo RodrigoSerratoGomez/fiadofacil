@@ -17,7 +17,9 @@
             return null;
           }
         };
+        // En la página, por si el navegador no deja guardarlo
         window.aplicarTema = (tema) => {
+          window.temaElegido = tema;
           const oscuro = tema === 'oscuro' || (tema !== 'claro' && equipoOscuro.matches);
           document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
           document
@@ -25,7 +27,7 @@
             .setAttribute('content', oscuro ? '#1a1d23' : '#ffffff');
         };
         window.aplicarTema(guardado());
-        equipoOscuro.addEventListener('change', () => window.aplicarTema(guardado()));
+        equipoOscuro.addEventListener('change', () => window.aplicarTema(window.temaElegido));
       })();
     </script>
   </head>

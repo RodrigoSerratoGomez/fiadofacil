@@ -1,11 +1,12 @@
 import { nuevoCliente } from '@fiadofacil/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { startTransition, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { api, ErrorApi, type Cliente, type CuentaCliente } from '../../api';
 import { olvidarListados } from '../../app/olvidarListados';
+import { useSinVolver } from '../../app/useSinVolver';
 import { TEXTOS } from '../../textos';
 import { Boton } from '../../ui/Boton';
 import { Campo } from '../../ui/Campo';
@@ -65,16 +66,23 @@ export function VentanaCliente({ cliente, inicial, alCerrar }: Props) {
     },
   });
 
+  const soltarHistorial = useSinVolver(guardar.isPending);
+
   const enviar = handleSubmit((datos) => {
     if (guardando.current) return;
     guardando.current = true;
     guardar.mutate(datos, {
       onSuccess: (guardado) => {
-        if (cliente) alCerrar();
+        if (cliente) return alCerrar();
+        soltarHistorial();
         // El formulario de la cuenta abre en «Fiado» (HU-01)
-        else void navegar(`/clientes/${guardado.cliente.id}?registrar=fiado`);
+        void navegar(`/clientes/${guardado.cliente.id}?registrar=fiado`);
+        // A la vez que cambia la pantalla: si un «Atrás» justo ahora la deja en la lista, sin la ventana
+        startTransition(alCerrar);
       },
+      // Si se guardó, no: la ventana sigue un instante, y otro Enter lo enviaría de nuevo
       onError: (error) => {
+        guardando.current = false;
         if (!(error instanceof ErrorApi)) return;
         if (error.codigo === 'CELULAR_REPETIDO')
           setError(
@@ -88,7 +96,6 @@ export function VentanaCliente({ cliente, inicial, alCerrar }: Props) {
           if (message) setError(campo, { type: error.codigo, message }, { shouldFocus: true });
         }
       },
-      onSettled: () => (guardando.current = false),
     });
   });
 

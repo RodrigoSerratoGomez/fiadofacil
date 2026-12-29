@@ -7,18 +7,16 @@ declare global {
   interface Window {
     /** La define el script de index.html, que la usa antes de pintar. */
     aplicarTema: (tema: Tema) => void;
+    /** El de esta página, aunque el navegador no deje guardarlo. Lo pone `aplicarTema`. */
+    temaElegido?: string | null;
   }
 }
 
 const CLAVE = 'fiadofacil:tema';
 
 function leerTema(): Tema {
-  try {
-    const guardado = localStorage.getItem(CLAVE);
-    return guardado === 'claro' || guardado === 'oscuro' ? guardado : 'sistema';
-  } catch {
-    return 'sistema';
-  }
+  const { temaElegido } = window;
+  return temaElegido === 'claro' || temaElegido === 'oscuro' ? temaElegido : 'sistema';
 }
 
 /** Se recuerda en este navegador; «Sistema» es no tener nada guardado. */

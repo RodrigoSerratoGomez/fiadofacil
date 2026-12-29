@@ -129,6 +129,13 @@
     outline-offset: 2px;
   }
 
+  /* En el celular, las barras de arriba y de abajo no tapan lo que tiene el foco (N-7) */
+  @media (width < 64rem) {
+    html {
+      scroll-padding-block: 4.5rem 5rem;
+    }
+  }
+
   /* Con una ventana abierta, la página de atrás no se desplaza */
   html:has(dialog[open]) {
     overflow: hidden;

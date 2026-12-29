@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 interface FiltrosBase {
   q: string;
@@ -32,6 +32,14 @@ function leerFiltros<Filtros>(esquema: EsquemaFiltros<Filtros>, params: URLSearc
 /** Marca la entrada del historial que creó el buscador. */
 export const ESCRIBIENDO = 'escribiendo-busqueda';
 
+/** El `state` de la entrada actual, donde lo guarda React Router (`usr`). */
+const seEstaEscribiendo = () => {
+  const estado: unknown = window.history.state;
+  return (
+    typeof estado === 'object' && estado !== null && 'usr' in estado && estado.usr === ESCRIBIENDO
+  );
+};
+
 /**
  * Los filtros de un listado viven en la URL (N-4, ADR-06).
  * Varios cambios a la vez van en una sola llamada a `cambiar`.
@@ -39,14 +47,14 @@ export const ESCRIBIENDO = 'escribiendo-busqueda';
  */
 export function useFiltrosUrl<Filtros extends FiltrosBase>(esquema: EsquemaFiltros<Filtros>) {
   const [params, setParams] = useSearchParams();
-  const estadoHistorial: unknown = useLocation().state;
   const filtros = useMemo(() => leerFiltros(esquema, params), [esquema, params]);
 
   const cambiar = useCallback(
     (cambios: Partial<Omit<Filtros, 'porPagina'>>, { reemplazar = false } = {}) => {
+      // De la dirección y no de `params`, que llega tarde: con dos cambios seguidos se perdería el primero
+      const siguientes = new URLSearchParams(window.location.search);
       // Todo cambio que no sea de página vuelve a la 1 (RN-26)
-      const nuevos = { ...filtros, pagina: 1, ...cambios };
-      const siguientes = new URLSearchParams(params);
+      const nuevos = { ...leerFiltros(esquema, siguientes), pagina: 1, ...cambios };
       for (const [clave, valor] of Object.entries(nuevos)) {
         if (valor === undefined || valor === '' || clave === 'porPagina') siguientes.delete(clave);
         else siguientes.set(clave, String(valor));
@@ -54,11 +62,11 @@ export function useFiltrosUrl<Filtros extends FiltrosBase>(esquema: EsquemaFiltr
       // Una búsqueda es una sola vista: «Atrás» la deja entera, no letra por letra
       const escribe = Object.keys(cambios).join() === 'q';
       setParams(siguientes, {
-        replace: reemplazar || (escribe && estadoHistorial === ESCRIBIENDO),
+        replace: reemplazar || (escribe && seEstaEscribiendo()),
         state: escribe ? ESCRIBIENDO : null,
       });
     },
-    [estadoHistorial, filtros, params, setParams],
+    [esquema, setParams],
   );
 
   return { filtros, cambiar };
