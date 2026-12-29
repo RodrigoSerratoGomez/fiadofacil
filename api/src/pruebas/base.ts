@@ -10,3 +10,11 @@ export async function limpiarBase(base: ClientBase | Pool): Promise<void> {
     throw new Error('limpiarBase solo se usa en fiadofacil_pruebas');
   await base.query('TRUNCATE cliente, movimiento, cambio_movimiento RESTART IDENTITY');
 }
+
+/** Quita los disparadores de `transacciones.api.test.ts`. Espera a que termine un COMMIT que siga en curso. */
+export async function quitarDemoras(base: ClientBase | Pool): Promise<void> {
+  await base.query(`
+    DROP TRIGGER IF EXISTS commit_lento ON movimiento;
+    DROP TRIGGER IF EXISTS escritura_lenta ON movimiento;
+    DROP FUNCTION IF EXISTS commit_lento, escritura_lenta`);
+}

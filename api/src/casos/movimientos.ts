@@ -7,6 +7,7 @@ import {
 } from '@fiadofacil/shared';
 import { cambioVacio, ErrorApi } from '../error';
 import type { Prisma, PrismaClient } from '../generado/prisma/client';
+import { transaccion } from '../repos/base';
 import { bloquear } from '../repos/clientes';
 import * as repo from '../repos/movimientos';
 
@@ -20,7 +21,7 @@ const leerCuenta = async (tx: Tx, clienteId: number) =>
 
 /** R-07 */
 export const registrarMovimiento = (db: PrismaClient, clienteId: number, datos: NuevoMovimiento) =>
-  db.$transaction(async (tx) => {
+  transaccion(db, async (tx) => {
     // Primero el bloqueo y después las reglas: dos pagos a la vez no pasan la deuda (RN-10)
     if (!(await bloquear(tx, clienteId))) throw noExisteCliente();
     if (datos.tipo === 'pago') {
@@ -75,7 +76,7 @@ function compararFiado(actual: Vigente, datos: CambioFiado) {
 
 /** R-08 */
 export const editarFiado = (db: PrismaClient, id: number, datos: CambioFiado) =>
-  db.$transaction(async (tx) => {
+  transaccion(db, async (tx) => {
     const { clienteId, movimiento } = await abrirVigente(tx, id);
     if (movimiento.tipo === 'pago')
       throw new ErrorApi('PAGO_NO_EDITABLE', ERRORES.PAGO_NO_EDITABLE.mensaje);
@@ -88,7 +89,7 @@ export const editarFiado = (db: PrismaClient, id: number, datos: CambioFiado) =>
 
 /** R-09 */
 export const anularMovimiento = (db: PrismaClient, id: number, { motivo }: Anulacion) =>
-  db.$transaction(async (tx) => {
+  transaccion(db, async (tx) => {
     const { clienteId, movimiento, movimientos } = await abrirVigente(tx, id);
     if (movimiento.tipo === 'fiado') exigirPendiente(movimiento);
     // RN-21

@@ -56,9 +56,11 @@ describe('R-01 · /api/salud', () => {
 
   it('sin la base, 503 con E-09 y la causa solo en el log', async () => {
     const sinBase = crearBase('postgresql://x:x@127.0.0.1:1/x');
+    const inicio = performance.now();
     const res = await request(crearApp({ base: sinBase, web, simularFalloPagos: '0' }))
       .get('/api/salud')
       .expect(503);
+    expect(performance.now() - inicio).toBeLessThan(3000);
     expect(res.body).toEqual(E09);
     expect(log).toHaveBeenCalledOnce();
     await sinBase.end();

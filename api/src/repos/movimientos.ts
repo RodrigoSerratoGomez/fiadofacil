@@ -83,7 +83,11 @@ export async function anotar(
 type DatosFiado = Pick<CambioFiado, 'monto' | 'descripcion' | 'fechaCompra'>;
 type CambioNuevo = Omit<Cambio, 'en'>;
 
-/** Guarda los datos nuevos y una entrada en «Ver cambios» por cada uno (RN-18). */
+/**
+ * Guarda los datos nuevos y una entrada en «Ver cambios» por cada uno (RN-18). Va en una transacción.
+ * Son dos llamadas a propósito: Prisma comprueba en cada una que la transacción siga abierta. En una
+ * sola, si vence durante el UPDATE, el INSERT de los cambios entra después del ROLLBACK y queda guardado.
+ */
 export async function editar(
   db: Db,
   id: number,
@@ -92,19 +96,16 @@ export async function editar(
 ): Promise<void> {
   await db.movimiento.update({
     where: { id },
-    data: {
-      montoCentimos: monto,
-      descripcion,
-      fechaCompra,
-      cambios: {
-        create: cambios.map(({ campo, anterior, nuevo, motivo }) => ({
-          campo: campo === 'fechaCompra' ? 'fecha_compra' : campo,
-          valorAnterior: String(anterior),
-          valorNuevo: String(nuevo),
-          motivo,
-        })),
-      },
-    },
+    data: { montoCentimos: monto, descripcion, fechaCompra },
+  });
+  await db.cambioMovimiento.createMany({
+    data: cambios.map(({ campo, anterior, nuevo, motivo }) => ({
+      movimientoId: id,
+      campo: campo === 'fechaCompra' ? 'fecha_compra' : campo,
+      valorAnterior: String(anterior),
+      valorNuevo: String(nuevo),
+      motivo,
+    })),
   });
 }
 

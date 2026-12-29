@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process';
 import { Client } from 'pg';
-import { limpiarBase, URL_PRUEBAS } from './base';
+import { limpiarBase, quitarDemoras, URL_PRUEBAS } from './base';
 
-/** Corre una vez antes de las pruebas del API: comprueba la base, la migra, la vacía y hace que el API la use. */
+/** Corre una vez antes de las pruebas del API: comprueba la base, la migra, la vacía, le quita las demoras y hace que el API la use. */
 export default async function preparar() {
   const base = new Client({ connectionString: URL_PRUEBAS, connectionTimeoutMillis: 3000 });
   try {
@@ -20,8 +20,13 @@ export default async function preparar() {
     cwd: new URL('../..', import.meta.url),
     stdio: 'pipe',
   });
-  // Una corrida interrumpida pudo dejar datos
+  // Una corrida interrumpida pudo dejar datos y disparadores
   const limpieza = new Client({ connectionString: URL_PRUEBAS });
   await limpieza.connect();
-  await limpiarBase(limpieza).finally(() => limpieza.end());
+  try {
+    await quitarDemoras(limpieza);
+    await limpiarBase(limpieza);
+  } finally {
+    await limpieza.end();
+  }
 }
