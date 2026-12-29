@@ -70,6 +70,14 @@ const COLUMNAS: Record<NonNullable<Busqueda>['por'], Prisma.Sql> = {
   celular: Prisma.sql`c.celular`,
 };
 
+/**
+ * RN-25, sobre `cliente c`. Con strpos, un «%» o un «_» de la búsqueda no son comodines, como en LIKE.
+ */
+export const coincide = (busqueda: Busqueda): Prisma.Sql =>
+  busqueda
+    ? Prisma.sql`strpos(${COLUMNAS[busqueda.por]}, ${busqueda.texto}) > 0`
+    : Prisma.sql`TRUE`;
+
 interface Consulta extends Pick<FiltrosClientes, 'estado' | 'orden' | 'pagina' | 'porPagina'> {
   busqueda: Busqueda;
 }
@@ -79,13 +87,9 @@ export async function listar(
   db: Db,
   { busqueda, estado, orden, pagina, porPagina }: Consulta,
 ): Promise<{ items: ClienteListado[]; total: number; totalSinFiltro: number }> {
-  // Con strpos, un «%» o un «_» de la búsqueda no son comodines, como en LIKE
-  const coincide = busqueda
-    ? Prisma.sql`strpos(${COLUMNAS[busqueda.por]}, ${busqueda.texto}) > 0`
-    : Prisma.sql`TRUE`;
   const filtrados = Prisma.sql`
     FROM cliente c JOIN v_cliente v ON v.cliente_id = c.id
-    WHERE ${ESTADOS[estado]} AND ${coincide}`;
+    WHERE ${ESTADOS[estado]} AND ${coincide(busqueda)}`;
 
   const [items, [conteo]] = await Promise.all([
     // Empates: por nombre, sin que cuenten las tildes, y luego por id

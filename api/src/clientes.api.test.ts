@@ -2,8 +2,8 @@ import { normalizar } from '@fiadofacil/shared';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { crearApp } from './app';
-import type { Prisma } from './generado/prisma/client';
 import { limpiarBase, URL_PRUEBAS } from './pruebas/base';
+import { anulado, dia, fiado, guardarEn, pago } from './pruebas/datos';
 import { crearBase, crearPrisma } from './repos/base';
 
 const base = crearBase(URL_PRUEBAS);
@@ -21,41 +21,7 @@ const repetido = (clienteId: number) => ({
 });
 const FECHA_ISO = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-const dia = (numero: number) => new Date(Date.UTC(2026, 10, numero, 15));
-
-type Linea = Omit<Prisma.MovimientoUncheckedCreateInput, 'clienteId'>;
-/** `registradoEn` es la fecha de la compra, salvo que se diga otra cosa. */
-const fiado = (montoCentimos: number, fechaCompra: Date, extra: Partial<Linea> = {}): Linea => ({
-  tipo: 'fiado',
-  montoCentimos,
-  descripcion: 'Arroz',
-  fechaCompra,
-  registradoEn: fechaCompra,
-  ...extra,
-});
-const pago = (monto: number, fecha: Date, extra: Partial<Linea> = {}) =>
-  fiado(monto, fecha, { tipo: 'pago', medio: 'yape', descripcion: 'Pago por Yape', ...extra });
-const anulado = (en: Date) => ({ anuladoEn: en, motivoAnulacion: 'Mal anotado' });
-
-let ultimoCelular = 0;
-beforeEach(() => (ultimoCelular = 900000200));
-
-async function guardar(
-  nombre: string,
-  lineas: Linea[] = [],
-  datos: { celular?: string; creadoEn?: Date } = {},
-): Promise<number> {
-  const { id } = await db.cliente.create({
-    data: {
-      nombre,
-      nombreBusqueda: normalizar(nombre),
-      celular: String(++ultimoCelular),
-      ...datos,
-    },
-  });
-  for (const linea of lineas) await db.movimiento.create({ data: { ...linea, clienteId: id } });
-  return id;
-}
+const guardar = guardarEn(db);
 
 interface Pagina {
   items: { id: number; nombre: string }[];
@@ -305,6 +271,14 @@ describe('R-06 · cuenta', () => {
     });
   });
 
+  it('un fiado de hoy con fecha de compra antigua: guarda las dos fechas', async () => {
+    const id = await guardar('Pepe', [fiado(1000, dia(1), { registradoEn: dia(20) })]);
+    const res = await api.get(`/api/clientes/${id}`).expect(200);
+    expect(res.body.movimientos).toMatchObject([
+      { fechaCompra: dia(1).toISOString(), registradoEn: dia(20).toISOString() },
+    ]);
+  });
+
   it('sin movimientos', async () => {
     const id = await guardar('Patricia Olivares');
     const res = await api.get(`/api/clientes/${id}`).expect(200);
@@ -426,6 +400,16 @@ describe('A-07 · listado de clientes: órdenes y páginas', () => {
     expect(vistos.map((c) => c.nombre)).toEqual(esperados(grupos));
   });
 
+  it('A-07: «recientes» usa la fecha de registro, no la de la compra', async () => {
+    await limpiarBase(base);
+    await guardar('Ayer', [fiado(1000, dia(19))]);
+    await guardar('Hoy, Compra Antigua', [fiado(1000, dia(1), { registradoEn: dia(20) })]);
+    expect((await listar({})).items).toMatchObject([
+      { nombre: 'Hoy, Compra Antigua', ultimoMovimientoEn: dia(20).toISOString() },
+      { nombre: 'Ayer', ultimoMovimientoEn: dia(19).toISOString() },
+    ]);
+  });
+
   it('A-07: con el mismo nombre, desempata el id', async () => {
     const ids: number[] = [];
     for (let i = 0; i < 3; i++) ids.push(await guardar('Tocayo', [fiado(99999, dia(1))]));
@@ -461,6 +445,20 @@ describe('A-07 · listado de clientes: antigüedad (E1.3)', () => {
   });
 });
 
+describe('A-07 · antigüedad con fechas desordenadas respecto al id', () => {
+  it('A-07: manda el orden del cuaderno, no la fecha', async () => {
+    // El primer fiado sin pagar es el del día 10, aunque el siguiente tenga una fecha anterior
+    await guardar('Fiados', [fiado(1000, dia(10)), fiado(1000, dia(2))]);
+    // El último pago anotado es el del día 5, aunque el anterior tenga una fecha posterior
+    await guardar('Pagos', [fiado(5000, dia(1)), pago(500, dia(20)), pago(500, dia(5))]);
+    const { items } = await listar({ orden: 'antiguedad' });
+    expect(items).toMatchObject([
+      { nombre: 'Pagos', sinPagarDesde: dia(5).toISOString() },
+      { nombre: 'Fiados', sinPagarDesde: dia(10).toISOString() },
+    ]);
+  });
+});
+
 describe('A-07 · listado de clientes: búsqueda (RN-25)', () => {
   beforeEach(async () => {
     await guardar('Juan Pérez', [], { celular: '987654321' });
@@ -477,6 +475,9 @@ describe('A-07 · listado de clientes: búsqueda (RN-25)', () => {
     ['a%z', []],
     ['a_a', []],
     ["o'; DROP TABLE cliente", []],
+    ['a\\', []],
+    // Sin letras: no filtra
+    ['\\', ['Ana Salazar', 'Juan Pérez', 'Salud Medina']],
     // Muy corta: no filtra
     ['s', ['Ana Salazar', 'Juan Pérez', 'Salud Medina']],
     ['32', ['Ana Salazar', 'Juan Pérez', 'Salud Medina']],

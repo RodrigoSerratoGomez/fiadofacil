@@ -53,6 +53,8 @@ const fechaCompra = z
   .transform((texto) => texto.replace(/T(\d{2}:\d{2})(?=Z|[+-]|$)/, 'T$1:00'))
   .pipe(z.iso.datetime({ local: true, offset: true, error: VALIDACION.fechaVacia }))
   .transform((texto) => new Date(/(Z|[+-]\d{2}:\d{2})$/.test(texto) ? texto : `${texto}-05:00`))
+  // PostgreSQL no guarda el año 0000. Se mira ya en UTC, que es lo que recibe
+  .refine((fecha) => fecha.getUTCFullYear() >= 1, VALIDACION.fechaVacia)
   .refine((fecha) => fecha.getTime() <= Date.now() + TOLERANCIA_RELOJ_MS, VALIDACION.fechaFutura);
 
 const comunes = { monto, descripcion, fechaCompra };

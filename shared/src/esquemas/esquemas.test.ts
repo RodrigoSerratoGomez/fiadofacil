@@ -181,6 +181,15 @@ describe('U-03 · movimientos', () => {
     },
   );
 
+  it.each(['0000-01-01T00:00', '0000-12-31T18:59', '0001-01-01T00:00+05:00'])(
+    'V-12 · el año 0000 no existe: %s',
+    (fechaCompra) => {
+      expect(errores(nuevoMovimiento, { ...fiado, fechaCompra })).toEqual({ fechaCompra: [V12] });
+      expect(errores(nuevoMovimiento, { ...pago, fechaCompra })).toEqual({ fechaCompra: [V12] });
+      expect(errores(cambioFiado, { fechaCompra })).toEqual({ fechaCompra: [V12] });
+    },
+  );
+
   it('una fecha sin zona es hora de Perú', () => {
     const { fechaCompra } = nuevoMovimiento.parse({ ...fiado, fechaCompra: '2026-12-28T09:30' });
     expect(fechaCompra).toEqual(new Date('2026-12-28T14:30:00Z'));

@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { errores, rutaInexistente } from './middlewares/errores';
 import { crearPrisma } from './repos/base';
 import { clientes } from './rutas/clientes';
+import { fiados } from './rutas/fiados';
 import { movimientos } from './rutas/movimientos';
 import { salud } from './rutas/salud';
 
@@ -25,6 +26,7 @@ export function crearApp({ base, web, simularFalloPagos }: Opciones): Express {
 
   app.get('/api/salud', salud(base));
   app.use('/api/clientes', clientes(db));
+  app.use('/api', fiados(db));
   app.use('/api', movimientos(db, simularFalloPagos));
   app.use('/api', rutaInexistente);
 

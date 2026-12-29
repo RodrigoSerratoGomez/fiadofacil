@@ -127,6 +127,13 @@ describe('R-07 · registrar', () => {
     expect(res.body.cuenta).toMatchObject({ saldo: 0, saldadaEl: PAGO.fechaCompra });
   });
 
+  it('el año 0000: 400; el año 0001 se guarda', async () => {
+    const res = await registrar({ ...FIADO, fechaCompra: '0000-01-01T00:00' }).expect(400);
+    expect(res.body.error.campos).toEqual({ fechaCompra: 'Elige la fecha de la compra' });
+    const id = await anotar({ ...FIADO, fechaCompra: '0001-01-01T00:00Z' });
+    expect((await enCuenta(id)).fechaCompra).toBe('0001-01-01T00:00:00.000Z');
+  });
+
   it('un carácter nulo en la descripción: 400 con su mensaje', async () => {
     const res = await registrar({ ...FIADO, descripcion: 'Arroz\0' }).expect(400);
     expect(res.body).toEqual({
@@ -291,6 +298,13 @@ describe('A-04 · editar un fiado', () => {
     const antes = await verCuenta();
     expect((await editar(id, { monto: 6 }).expect(409)).body).toEqual(E04);
     expect(await verCuenta()).toEqual(antes);
+  });
+
+  it('A-04: un pago ya anulado no se edita, 409 ANULADO', async () => {
+    await fiado(10);
+    const id = await pago(5);
+    await anular(id).expect(200);
+    expect((await editar(id, { monto: 6 }).expect(409)).body).toEqual(E05);
   });
 
   it('A-04: un anulado no se edita, 409', async () => {
