@@ -30,7 +30,7 @@ export function Cargando({ tarjetas = 4 }: { tarjetas?: number }) {
 
 interface PropsError {
   titulo: ReactNode;
-  detalle: string;
+  detalle?: string;
 }
 
 /** El único diseño de error (E2.3 §5). El botón, si hay, va fuera del bloque. */
@@ -45,7 +45,7 @@ export function BloqueError({ titulo, detalle }: PropsError) {
       </span>
       <div className="flex flex-col gap-0.5">
         <div className="text-base font-bold text-error">{titulo}</div>
-        <p className="text-secundario">{detalle}</p>
+        {detalle && <p className="text-secundario">{detalle}</p>}
       </div>
     </div>
   );

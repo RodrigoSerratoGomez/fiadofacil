@@ -30,11 +30,12 @@ function leerFiltros<Filtros>(esquema: EsquemaFiltros<Filtros>, params: URLSearc
 }
 
 /** Marca la entrada del historial que creó el buscador. */
-const ESCRIBIENDO = 'escribiendo-busqueda';
+export const ESCRIBIENDO = 'escribiendo-busqueda';
 
 /**
  * Los filtros de un listado viven en la URL (N-4, ADR-06).
  * Varios cambios a la vez van en una sola llamada a `cambiar`.
+ * Con `reemplazar`, la vista actual no queda en el historial.
  */
 export function useFiltrosUrl<Filtros extends FiltrosBase>(esquema: EsquemaFiltros<Filtros>) {
   const [params, setParams] = useSearchParams();
@@ -42,7 +43,7 @@ export function useFiltrosUrl<Filtros extends FiltrosBase>(esquema: EsquemaFiltr
   const filtros = useMemo(() => leerFiltros(esquema, params), [esquema, params]);
 
   const cambiar = useCallback(
-    (cambios: Partial<Omit<Filtros, 'porPagina'>>) => {
+    (cambios: Partial<Omit<Filtros, 'porPagina'>>, { reemplazar = false } = {}) => {
       // Todo cambio que no sea de página vuelve a la 1 (RN-26)
       const nuevos = { ...filtros, pagina: 1, ...cambios };
       const siguientes = new URLSearchParams(params);
@@ -53,7 +54,7 @@ export function useFiltrosUrl<Filtros extends FiltrosBase>(esquema: EsquemaFiltr
       // Una búsqueda es una sola vista: «Atrás» la deja entera, no letra por letra
       const escribe = Object.keys(cambios).join() === 'q';
       setParams(siguientes, {
-        replace: escribe && estadoHistorial === ESCRIBIENDO,
+        replace: reemplazar || (escribe && estadoHistorial === ESCRIBIENDO),
         state: escribe ? ESCRIBIENDO : null,
       });
     },

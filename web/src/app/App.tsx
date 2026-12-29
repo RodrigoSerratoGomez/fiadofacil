@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { MisClientes } from '../features/clientes/MisClientes';
 import { CuentaCliente } from '../features/cuenta/CuentaCliente';
@@ -23,12 +25,24 @@ function Rutas() {
   );
 }
 
+/** Un fallo se muestra enseguida, con «Reintentar»; también sin red, en vez de quedar en «Cargando…». */
+const crearConsultas = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, networkMode: 'always' },
+      mutations: { networkMode: 'always' },
+    },
+  });
+
 export function App() {
+  const [consultas] = useState(crearConsultas);
   return (
     <LimiteDeError>
-      <BrowserRouter>
-        <Rutas />
-      </BrowserRouter>
+      <QueryClientProvider client={consultas}>
+        <BrowserRouter>
+          <Rutas />
+        </BrowserRouter>
+      </QueryClientProvider>
     </LimiteDeError>
   );
 }

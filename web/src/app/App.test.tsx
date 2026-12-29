@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { LimiteDeError } from './LimiteDeError';
+
+const servidor = setupServer(
+  http.get('*/api/clientes', () =>
+    HttpResponse.json({ items: [], pagina: 1, porPagina: 10, total: 0, totalSinFiltro: 0 }),
+  ),
+  http.get('*/api/resumen', () => HttpResponse.json({ totalClientes: 0, clientesQueDeben: 0 })),
+);
+beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
+afterAll(() => servidor.close());
 
 afterEach(() => {
   cleanup();

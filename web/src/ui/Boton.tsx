@@ -13,7 +13,7 @@ const VARIANTES = {
 type Variante = keyof typeof VARIANTES;
 
 const clases = (variante: Variante, extra = '') =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-base ${VARIANTES[variante]} ${extra}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-base disabled:cursor-not-allowed disabled:opacity-45 ${VARIANTES[variante]} ${extra}`;
 
 export function Boton({
   variante = 'principal',

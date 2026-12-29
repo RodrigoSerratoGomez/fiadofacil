@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { Icono } from './Icono';
+import { Icono, type NombreIcono } from './Icono';
 
 interface Props extends ComponentProps<'input'> {
   etiqueta: string;
@@ -7,12 +7,21 @@ interface Props extends ComponentProps<'input'> {
   error?: string | undefined;
   /** Por ejemplo, «S/». */
   prefijo?: string;
+  icono?: NombreIcono;
   /** Debajo del error, por ejemplo «Ver su cuenta». */
   children?: ReactNode;
 }
 
 /** Acepta lo que da `register` de React Hook Form, incluido el `ref`. */
-export function Campo({ etiqueta, error, prefijo, children, className = '', ...input }: Props) {
+export function Campo({
+  etiqueta,
+  error,
+  prefijo,
+  icono,
+  children,
+  className = '',
+  ...input
+}: Props) {
   const propio = useId();
   const id = input.id ?? propio;
   const idError = `${id}-error`;
@@ -30,12 +39,17 @@ export function Campo({ etiqueta, error, prefijo, children, className = '', ...i
             {prefijo}
           </span>
         )}
+        {icono && (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-secundario">
+            <Icono nombre={icono} tamano={20} />
+          </span>
+        )}
         <input
           {...input}
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? idError : undefined}
-          className={`h-12 w-full rounded-[10px] border-[1.5px] border-borde-control bg-superficie px-3 text-base text-tinta placeholder:text-secundario aria-invalid:border-2 aria-invalid:border-error ${prefijo ? 'pl-10 text-lg font-bold' : ''}`}
+          className={`h-12 w-full rounded-[10px] border-[1.5px] border-borde-control bg-superficie px-3 text-base text-tinta placeholder:text-secundario aria-invalid:border-2 aria-invalid:border-error ${prefijo ? 'pl-10 text-lg font-bold' : ''} ${icono ? 'pl-10' : ''}`}
         />
       </div>
       {error && (
