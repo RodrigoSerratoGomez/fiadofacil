@@ -7,12 +7,16 @@ export const rutaInexistente: RequestHandler = () => {
   throw new ErrorApi('NO_EXISTE', ERRORES.NO_EXISTE.mensaje.ruta);
 };
 
-/** Errores de `express.json()`: JSON mal formado, muy grande o en una codificación que no se lee. */
+/**
+ * Errores de `express.json()`: JSON mal formado, muy grande o en una codificación que no se lee.
+ * Un cuerpo comprimido y dañado no trae `type`, solo el 400.
+ */
 const esCuerpoIlegible = (error: unknown): boolean =>
   error instanceof Error &&
-  'type' in error &&
-  typeof error.type === 'string' &&
-  /^(entity|encoding|charset|request)\./.test(error.type);
+  (('type' in error &&
+    typeof error.type === 'string' &&
+    /^(entity|encoding|charset|request)\./.test(error.type)) ||
+    ('status' in error && error.status === 400));
 
 function traducir(error: unknown): ErrorApi {
   if (error instanceof ErrorApi) return error;

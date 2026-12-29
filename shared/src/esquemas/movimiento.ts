@@ -69,20 +69,27 @@ export const nuevoMovimiento = z.discriminatedUnion(
 );
 export type NuevoMovimiento = z.infer<typeof nuevoMovimiento>;
 
-export const cambioFiado = z.object(
-  {
-    monto: monto.optional(),
-    descripcion: descripcion.optional(),
-    fechaCompra: fechaCompra.optional(),
-    motivo: z
-      .string({ error })
-      .trim()
-      .max(120, VALIDACION.motivoLargo)
-      .transform((texto) => texto || undefined)
-      .optional(),
-  },
-  { error },
-);
+/** Un cambio vacío, o solo con el motivo, se rechaza (E2.6 §3). */
+export const cambioFiado = z
+  .object(
+    {
+      monto: monto.optional(),
+      descripcion: descripcion.optional(),
+      fechaCompra: fechaCompra.optional(),
+      motivo: z
+        .string({ error })
+        .trim()
+        .max(120, VALIDACION.motivoLargo)
+        .transform((texto) => texto || undefined)
+        .optional(),
+    },
+    { error },
+  )
+  .refine(
+    ({ monto, descripcion, fechaCompra }) =>
+      monto !== undefined || descripcion !== undefined || fechaCompra !== undefined,
+    { error },
+  );
 export type CambioFiado = z.infer<typeof cambioFiado>;
 
 export const anulacion = z.object(

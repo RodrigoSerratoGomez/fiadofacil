@@ -6,10 +6,13 @@ const error = ERRORES.DATOS_INVALIDOS.mensaje;
 // Los parámetros de la URL llegan como texto
 const enteroPositivo = z.coerce.number({ error }).int({ error }).min(1, { error });
 
+/** Un tope para que una petición no pida toda la base (E2.6 §3). */
+const MAXIMO_POR_PAGINA = 50;
+
 const comunes = {
   q: z.string({ error }).default(''),
   pagina: enteroPositivo.default(1),
-  porPagina: enteroPositivo.default(10),
+  porPagina: enteroPositivo.max(MAXIMO_POR_PAGINA, { error }).default(10),
 };
 
 export const filtrosClientes = z.object({

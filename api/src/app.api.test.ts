@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { ERRORES, nuevoMovimiento } from '@fiadofacil/shared';
 import express, { type RequestHandler } from 'express';
 import request from 'supertest';
@@ -101,6 +102,22 @@ describe('Contrato de errores (E2.6 §1)', () => {
   it('un JSON mal formado: 400, sin detalles técnicos', async () => {
     const res = await request(app()).post(MOVIMIENTOS).type('json').send('{"tipo":').expect(400);
     expect(res.body).toEqual(E08);
+  });
+
+  it.each([
+    ['que no es gzip', Buffer.from('{"tipo":"fiado"}')],
+    ['cortado', gzipSync('{"tipo":"fiado"}').subarray(0, 15)],
+  ])('un cuerpo gzip %s: 400', async (_caso, cuerpo) => {
+    const res = await request(app())
+      .post(MOVIMIENTOS)
+      .type('json')
+      .set('Content-Encoding', 'gzip')
+      // Sin esto, supertest manda el Buffer como JSON
+      .serialize(() => cuerpo as unknown as string)
+      .send(cuerpo)
+      .expect(400);
+    expect(res.body).toEqual(E08);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('una dirección mal escrita: 400', async () => {

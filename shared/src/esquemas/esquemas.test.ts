@@ -100,6 +100,10 @@ describe('U-03 · clientes', () => {
       celular: [V02],
     });
   });
+
+  it.each([{}, { otro: 1 }])('E-08 · un cambio vacío: %o', (cambio) => {
+    expect(errores(cambioCliente, cambio)).toEqual({ '': [E08] });
+  });
 });
 
 describe('U-03 · movimientos', () => {
@@ -214,6 +218,20 @@ describe('U-03 · movimientos', () => {
     });
   });
 
+  it.each([{}, { motivo: 'Precio mal anotado' }, { motivo: '  ' }])(
+    'E-08 · un cambio vacío o solo con motivo: %o',
+    (cambio) => {
+      expect(errores(cambioFiado, cambio)).toEqual({ '': [E08] });
+    },
+  );
+
+  it.each([{ monto: 20 }, { descripcion: 'Aceite' }, { fechaCompra: '2026-12-28T09:30' }])(
+    'basta con cambiar un dato: %o',
+    (cambio) => {
+      expect(errores(cambioFiado, cambio)).toEqual({});
+    },
+  );
+
   it.each([
     [undefined, V10],
     [null, V10],
@@ -245,6 +263,12 @@ describe('U-03 · filtros', () => {
       pagina: 2,
       porPagina: 6,
     });
+  });
+
+  it.each([filtrosClientes, filtrosFiados])('porPagina va de 1 a 50', (esquema) => {
+    for (const porPagina of ['1', '50']) expect(errores(esquema, { porPagina })).toEqual({});
+    for (const porPagina of ['0', '51', '-1'])
+      expect(errores(esquema, { porPagina })).toEqual({ porPagina: [E08] });
   });
 
   it('rechaza lo que no existe', () => {

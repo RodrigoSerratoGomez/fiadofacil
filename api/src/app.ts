@@ -3,6 +3,8 @@ import express, { type Express } from 'express';
 import type { Pool } from 'pg';
 import { errores, rutaInexistente } from './middlewares/errores';
 import { falloSimulado } from './middlewares/falloSimulado';
+import { crearPrisma } from './repos/base';
+import { clientes } from './rutas/clientes';
 import { salud } from './rutas/salud';
 
 interface Opciones {
@@ -22,6 +24,7 @@ export function crearApp({ base, web, simularFalloPagos }: Opciones): Express {
 
   app.get('/api/salud', salud(base));
   app.post('/api/clientes/:id/movimientos', falloSimulado(simularFalloPagos));
+  app.use('/api/clientes', clientes(crearPrisma(base)));
   app.use('/api', rutaInexistente);
 
   app.use(express.static(web));

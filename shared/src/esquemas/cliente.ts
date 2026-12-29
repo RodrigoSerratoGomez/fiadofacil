@@ -23,8 +23,8 @@ const error = ERRORES.DATOS_INVALIDOS.mensaje;
 export const nuevoCliente = z.object({ nombre, celular }, { error });
 export type NuevoCliente = z.infer<typeof nuevoCliente>;
 
-export const cambioCliente = z.object(
-  { nombre: nombre.optional(), celular: celular.optional() },
-  { error },
-);
+/** Un cambio vacío se rechaza (E2.6 §3). */
+export const cambioCliente = z
+  .object({ nombre: nombre.optional(), celular: celular.optional() }, { error })
+  .refine((cambio) => cambio.nombre !== undefined || cambio.celular !== undefined, { error });
 export type CambioCliente = z.infer<typeof cambioCliente>;

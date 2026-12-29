@@ -1,5 +1,5 @@
 // Datos de ejemplo (E2.5 §4): 25 clientes inventados, solo si la base está vacía.
-import { formatearSoles, normalizar, type Medio } from '@fiadofacil/shared';
+import { normalizar, type Medio } from '@fiadofacil/shared';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generado/prisma/client';
 
@@ -295,8 +295,9 @@ try {
               cambios: m.editado && {
                 create: {
                   campo: 'monto',
-                  valorAnterior: formatearSoles(m.editado.montoAnterior),
-                  valorNuevo: formatearSoles(m.monto),
+                  // El valor tal cual, en céntimos (E2.5 §1)
+                  valorAnterior: String(m.editado.montoAnterior),
+                  valorNuevo: String(m.monto),
                   motivo: m.editado.motivo,
                   creadoEn: m.editado.en,
                 },
