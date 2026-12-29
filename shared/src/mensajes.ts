@@ -48,6 +48,7 @@ export const ERRORES = {
     mensaje: {
       cliente: 'No encontramos este cliente',
       movimiento: 'No encontramos este movimiento',
+      ruta: 'No encontramos lo que buscas',
     },
   },
   // E-08
