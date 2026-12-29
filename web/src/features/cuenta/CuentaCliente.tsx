@@ -9,6 +9,7 @@ import { TEXTOS } from '../../textos';
 import { Boton, EnlaceBoton } from '../../ui/Boton';
 import { Cargando, ErrorDeCarga } from '../../ui/Estados';
 import { VentanaCliente } from '../clientes/VentanaCliente';
+import { CobrarPorWhatsApp } from './CobrarPorWhatsApp';
 import { FormularioMovimiento } from './FormularioMovimiento';
 import { Movimientos } from './Movimientos';
 import { claveAnotar } from './useAnotar';
@@ -114,6 +115,7 @@ function Contenido({ id }: { id: number }) {
         <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-5">
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-0 lg:-m-2 lg:max-h-dvh lg:overflow-y-auto lg:p-2">
             <Saldo cuenta={data.cuenta} />
+            <CobrarPorWhatsApp cuenta={data} />
             <FormularioMovimiento cuenta={data} anotando={anotando} />
           </div>
           <Movimientos movimientos={data.movimientos} />

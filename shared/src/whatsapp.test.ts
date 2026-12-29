@@ -39,7 +39,7 @@ describe('U-05 · armarMensajeWhatsApp', () => {
       ]),
     ).toBe(
       [
-        'Hola Pepe 👋',
+        'Hola Pepe',
         'Tu cuenta: S/ 20.00',
         '• 15/12 arroz y aceite: faltan S/ 20.00',
         'Último pago: S/ 30.00 por Yape el 20/12',
@@ -51,13 +51,13 @@ describe('U-05 · armarMensajeWhatsApp', () => {
   it('saluda con el nombre tal como está guardado', () => {
     const datos = { saldo: 0, movimientos: [], ultimoPago: null };
     expect(armarMensajeWhatsApp({ ...datos, nombre: 'Don Pepe Pérez' })).toMatch(
-      /^Hola Don Pepe Pérez 👋\n/,
+      /^Hola Don Pepe Pérez\n/,
     );
   });
 
   it('sin pagos no lleva la línea del último pago', () => {
     expect(mensaje([fiado(1, 123450, '2027-01-05T15:00:00Z', 'víveres')])).toBe(
-      'Hola Pepe 👋\nTu cuenta: S/ 1,234.50\n• 05/01 víveres: faltan S/ 1,234.50\n¡Gracias!',
+      'Hola Pepe\nTu cuenta: S/ 1,234.50\n• 05/01 víveres: faltan S/ 1,234.50\n¡Gracias!',
     );
   });
 

@@ -116,7 +116,7 @@ export const TEXTOS = {
       `${n} ${n === 1 ? 'cliente' : 'clientes'} con «${busqueda}»`,
     crear: (nombre: string) => (nombre ? `Crear cliente «${nombre}»` : 'Crear cliente'),
   },
-  // T-05, T-33, T-40, T-41, T-43 a T-48, T-50 y T-71
+  // T-05, T-33, T-40 a T-48, T-50 y T-71
   cuenta: {
     contexto: (celular: string, desde: string) => `${celular} · Cliente desde ${desde}`,
     editarDatos: 'Editar datos',
@@ -124,6 +124,7 @@ export const TEXTOS = {
     pagadoDe: (pagado: string, total: string) => `pagado ${pagado} de ${total}`,
     alDia: 'Al día',
     saldadaEl: (fecha: string) => `saldada el ${fecha}`,
+    cobrarPorWhatsApp: 'Cobrar por WhatsApp',
     noExiste: 'Este cliente no existe',
     volver: 'Volver a Mis clientes',
     errorDeCarga: 'No pudimos cargar la cuenta',

@@ -46,7 +46,7 @@ export function armarMensajeWhatsApp({
   const porCobrar = movimientos
     .filter((m) => m.estado === 'pendiente' || m.estado === 'parcial')
     .toSorted((a, b) => a.id - b.id);
-  const lineas = [`Hola ${nombre} 👋`, `Tu cuenta: ${formatearSoles(saldo)}`];
+  const lineas = [`Hola ${nombre}`, `Tu cuenta: ${formatearSoles(saldo)}`];
   for (const { fechaCompra, descripcion, falta } of porCobrar.slice(0, MAXIMO_FIADOS))
     lineas.push(`• ${dia(fechaCompra)} ${descripcion}: faltan ${formatearSoles(falta)}`);
   if (porCobrar.length > MAXIMO_FIADOS) lineas.push(`y ${porCobrar.length - MAXIMO_FIADOS} más`);
