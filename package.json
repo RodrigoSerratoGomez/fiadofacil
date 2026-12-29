@@ -15,6 +15,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint . --max-warnings 0",
     "test": "npm run test --workspaces",
+    "test:api": "npm run test:api -w api --",
     "format": "prettier --write ."
   },
   "devDependencies": {

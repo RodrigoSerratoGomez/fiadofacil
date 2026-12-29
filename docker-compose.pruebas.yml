@@ -1,0 +1,16 @@
+# Solo para las pruebas del API: publica la base en el 5433 y crea `fiadofacil_pruebas`.
+# docker compose -f docker-compose.yml -f docker-compose.pruebas.yml up -d db
+# npm run test:api
+services:
+  db:
+    ports:
+      - '127.0.0.1:5433:5432'
+    # En cada arranque, porque el volumen puede existir de antes
+    post_start:
+      - command:
+          - sh
+          - -c
+          - |
+            until pg_isready -q -h 127.0.0.1 -U fiadofacil; do sleep 0.5; done
+            psql -U fiadofacil -tAc "SELECT 1 FROM pg_database WHERE datname = 'fiadofacil_pruebas'" | grep -q 1 ||
+              createdb -U fiadofacil fiadofacil_pruebas
