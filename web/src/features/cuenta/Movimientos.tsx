@@ -1,19 +1,49 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import type { Movimiento } from '../../api';
+import type { Cliente, Movimiento } from '../../api';
 import { TEXTOS } from '../../textos';
 import { Vacio } from '../../ui/Estados';
-import { TarjetaMovimiento } from './TarjetaMovimiento';
+import { TarjetaMovimiento, type NombreVentana } from './TarjetaMovimiento';
+import { VentanaAnular } from './VentanaAnular';
+import { VentanaCambios } from './VentanaCambios';
+import { VentanaEditar } from './VentanaEditar';
 import { leerVista, movimientosDe, VISTAS, type Vista } from './vistas';
 
 const T = TEXTOS.cuenta;
 
-export function Movimientos({ movimientos }: { movimientos: readonly Movimiento[] }) {
+const VENTANAS = { editar: VentanaEditar, anular: VentanaAnular, cambios: VentanaCambios };
+
+interface Props {
+  cliente: Pick<Cliente, 'id' | 'nombre'>;
+  movimientos: readonly Movimiento[];
+}
+
+export function Movimientos({ cliente, movimientos }: Props) {
   const [params] = useSearchParams();
   const vista = leerVista(params.get('vista'));
   const visibles = movimientosDe(vista, movimientos);
+  const [abierta, setAbierta] = useState<{ cual: NombreVentana; movimiento: Movimiento } | null>(
+    null,
+  );
+  const Ventana = abierta && VENTANAS[abierta.cual];
+  // El de ahora: si la cuenta se recarga con la ventana abierta, la ventana también cambia (E2.3 §5)
+  const enVentana =
+    abierta && (movimientos.find((m) => m.id === abierta.movimiento.id) ?? abierta.movimiento);
+
+  const pestanas = useRef<HTMLElement>(null);
+  const abridor = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (abierta || !abridor.current || abridor.current.isConnected) return;
+    abridor.current = null;
+    // El botón que la abrió ya no está, por ejemplo porque se anuló: el foco no se pierde (E2.3 §6)
+    if (document.activeElement === document.body)
+      pestanas.current?.querySelector<HTMLElement>('[aria-current]')?.focus();
+  }, [abierta, movimientos]);
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <nav
+        ref={pestanas}
         aria-label={T.pestanas.nombre}
         className="-mx-4 flex gap-0.5 overflow-x-auto border-b border-borde px-4 lg:mx-0 lg:flex-wrap lg:px-0"
       >
@@ -37,10 +67,19 @@ export function Movimientos({ movimientos }: { movimientos: readonly Movimiento[
         <ul className="flex flex-col gap-2">
           {visibles.map((movimiento) => (
             <li key={movimiento.id}>
-              <TarjetaMovimiento movimiento={movimiento} />
+              <TarjetaMovimiento
+                movimiento={movimiento}
+                alAbrir={(cual, boton) => {
+                  abridor.current = boton;
+                  setAbierta({ cual, movimiento });
+                }}
+              />
             </li>
           ))}
         </ul>
+      )}
+      {enVentana && Ventana && (
+        <Ventana cliente={cliente} movimiento={enVentana} alCerrar={() => setAbierta(null)} />
       )}
     </div>
   );

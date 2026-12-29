@@ -35,6 +35,7 @@ function cuerpoDe(datos: Datos) {
 
 /** El `id` es el orden del cuaderno: lo que aún no tiene el suyo va después de todo (ADR-05). */
 export const ID_PROVISIONAL = Number.MAX_SAFE_INTEGER;
+export const esProvisional = ({ id }: Pick<MovimientoAnotado, 'id'>) => id === ID_PROVISIONAL;
 
 export function provisional(datos: Datos): MovimientoAnotado {
   const { monto, descripcion, fechaCompra } = nuevoMovimiento.parse(datos);

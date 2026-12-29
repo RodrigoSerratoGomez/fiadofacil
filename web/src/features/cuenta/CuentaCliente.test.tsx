@@ -49,8 +49,8 @@ const donPepe = [
   mov(5, 'fiado', 400, 'Gaseosa', { anulado }),
   mov(6, 'pago', 200, 'Pago por Plin', { anulado, medio: 'plin' }),
   mov(7, 'fiado', 600, 'Pan', {
-    cambios: [{ campo: 'monto', anterior: '500', nuevo: '600', motivo: null, en: anulado.en }],
-  } as Partial<MovimientoAnotado>),
+    cambios: [{ campo: 'monto', anterior: 500, nuevo: 600, motivo: null, en: anulado.en }],
+  }),
 ];
 
 const E09 = 'Algo falló de nuestro lado. Inténtalo otra vez';
@@ -192,7 +192,8 @@ describe('Cuenta del cliente', () => {
         .map((a) => a.textContent),
     ).toEqual(['Por cobrar (2)', 'Pagados (2)', 'Pagos (1)', 'Anulados (2)', 'Todo']);
     expect(tarjetas()).toEqual([
-      'PanS/ 6.00PendienteEditado15/12/2026 14:35 · anotado 15/12 14:40',
+      'PanS/ 6.00PendienteEditado ·Ver cambios (1)15/12/2026 14:35 · anotado 15/12 14:40' +
+        'EditarAnular',
       'Balón de gasS/ 25.00Parcial · falta S/ 20.0015/12/2026 14:35 · anotado 15/12 14:40' +
         'Este fiado ya recibió pagos y no se puede modificar',
     ]);
@@ -205,7 +206,7 @@ describe('Cuenta del cliente', () => {
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Pagos (1)' }));
     expect(tarjetas()).toEqual([
-      'Pago por Yape− S/ 30.00Yape15/12/2026 14:35 · anotado 15/12 14:40',
+      'Pago por Yape− S/ 30.00Yape15/12/2026 14:35 · anotado 15/12 14:40Anular',
     ]);
     await userEvent.click(within(nav).getByRole('link', { name: 'Anulados (2)' }));
     expect(titulos()).toEqual(['Pago · Pago por Plin', 'Fiado · Gaseosa']);

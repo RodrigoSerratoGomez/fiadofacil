@@ -152,6 +152,10 @@ export const TEXTOS = {
     anuladoEl: (dia: string, motivo: string) => `Anulado el ${dia}: ${motivo}`,
     editado: 'Editado',
     anotado: (fecha: string) => `anotado ${fecha}`,
+    // T-49
+    editar: 'Editar',
+    anular: 'Anular',
+    verCambios: (n: number) => `Ver cambios (${n})`,
   },
   anotar: {
     tipo: { etiqueta: '¿Qué vas a anotar?', opciones: { fiado: 'Fiado', pago: 'Pago' } },
@@ -219,6 +223,35 @@ export const TEXTOS = {
     siguePendiente: (descripcion: string) => `«${descripcion}» sigue pendiente`,
     confirmar: 'Sí, registrar pago',
     volver: 'Volver',
+  },
+  // T-63
+  editarFiado: {
+    titulo: 'Editar fiado',
+    motivo: 'Motivo (opcional)',
+    guardar: 'Guardar cambios',
+    // T-82
+    falloAlSalir: (nombre: string) => `No se pudo guardar el cambio del fiado de ${nombre}`,
+  },
+  // T-64
+  anular: {
+    titulo: { fiado: 'Anular fiado', pago: 'Anular pago' },
+    explicacion: {
+      fiado:
+        'El fiado queda tachado y visible, deja de contar y no se puede deshacer. Si estaba mal anotado, anótalo de nuevo después.',
+      pago: 'El pago queda tachado y visible, deja de contar y no se puede deshacer. Si estaba mal anotado, anótalo de nuevo después.',
+    },
+    motivo: 'Motivo',
+    volver: 'Volver',
+    // T-82
+    falloAlSalir: {
+      fiado: (nombre: string) => `No se pudo anular el fiado de ${nombre}`,
+      pago: (nombre: string) => `No se pudo anular el pago de ${nombre}`,
+    },
+  },
+  // T-65
+  cambios: {
+    titulo: 'Cambios del fiado',
+    motivo: (motivo: string) => `Motivo: ${motivo}`,
   },
   // T-61, y T-46 mientras se guarda
   ventanaCliente: {

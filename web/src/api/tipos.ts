@@ -62,13 +62,11 @@ export interface PaginaFiados extends Pagina<FiadoListado> {
   filtroCliente: Pick<Cliente, 'id' | 'nombre'> | null;
 }
 
-export interface Cambio {
-  campo: 'monto' | 'descripcion' | 'fechaCompra';
-  anterior: string;
-  nuevo: string;
-  motivo: string | null;
-  en: string;
-}
+/** Los valores llegan tal cual (E2.6 §3): el monto en céntimos y la fecha en ISO 8601. */
+export type Cambio = { motivo: string | null; en: string } & (
+  | { campo: 'monto'; anterior: number; nuevo: number }
+  | { campo: 'descripcion' | 'fechaCompra'; anterior: string; nuevo: string }
+);
 
 /** Lo anotado, sin lo que calcula `calcularCuenta`. */
 export interface MovimientoAnotado extends MovimientoBase<string> {

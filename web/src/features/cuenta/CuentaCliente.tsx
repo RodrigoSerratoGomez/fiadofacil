@@ -118,7 +118,7 @@ function Contenido({ id }: { id: number }) {
             <CobrarPorWhatsApp cuenta={data} />
             <FormularioMovimiento cuenta={data} anotando={anotando} />
           </div>
-          <Movimientos movimientos={data.movimientos} />
+          <Movimientos cliente={data.cliente} movimientos={data.movimientos} />
         </div>
       ) : (
         <Cargando textoOculto />
