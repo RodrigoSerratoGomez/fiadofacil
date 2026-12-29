@@ -1,4 +1,4 @@
-import type { CodigoError } from '@fiadofacil/shared';
+import { ERRORES, type CodigoError } from '@fiadofacil/shared';
 
 interface Detalle {
   /** El mensaje de cada campo (V-xx). */
@@ -23,3 +23,7 @@ export class ErrorApi extends Error {
     super(mensaje, { cause: detalle.cause });
   }
 }
+
+/** Editar con los valores que ya tiene responde igual que `{}` (E2.6 §3). */
+export const cambioVacio = () =>
+  new ErrorApi('DATOS_INVALIDOS', ERRORES.DATOS_INVALIDOS.mensaje, { campos: {} });

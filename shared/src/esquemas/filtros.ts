@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ERRORES } from '../mensajes';
+import { sinCaracterNulo } from './texto';
 
 const error = ERRORES.DATOS_INVALIDOS.mensaje;
 
@@ -10,7 +11,7 @@ const enteroPositivo = z.coerce.number({ error }).int({ error }).min(1, { error 
 const MAXIMO_POR_PAGINA = 50;
 
 const comunes = {
-  q: z.string({ error }).default(''),
+  q: z.string({ error }).refine(sinCaracterNulo, { error }).default(''),
   pagina: enteroPositivo.default(1),
   porPagina: enteroPositivo.max(MAXIMO_POR_PAGINA, { error }).default(10),
 };

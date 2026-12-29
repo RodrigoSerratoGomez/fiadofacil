@@ -67,8 +67,15 @@ describe('R-01 · /api/salud', () => {
 
 describe('A-06 · fallo simulado de pagos (N-3)', () => {
   it('A-06: con SIMULAR_FALLO_PAGOS=1, el pago espera unos 800 ms y responde 500', async () => {
+    const pago = {
+      tipo: 'pago',
+      monto: 10,
+      descripcion: 'Pago por Yape',
+      medio: 'yape',
+      fechaCompra: '2026-12-01T10:00',
+    };
     const inicio = performance.now();
-    const res = await request(app('1')).post(MOVIMIENTOS).send({ tipo: 'pago', monto: 10 });
+    const res = await request(app('1')).post(MOVIMIENTOS).send(pago);
     const espera = performance.now() - inicio;
     expect(res.status).toBe(500);
     expect(res.body).toEqual(E09);

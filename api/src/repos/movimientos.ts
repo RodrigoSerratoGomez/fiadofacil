@@ -1,4 +1,4 @@
-import type { Medio, MovimientoBase } from '@fiadofacil/shared';
+import type { CambioFiado, Medio, MovimientoBase, NuevoMovimiento } from '@fiadofacil/shared';
 import { Prisma } from '../generado/prisma/client';
 
 /** Un cambio de «Ver cambios», con los valores tal cual: el monto en céntimos y la fecha en ISO 8601. */
@@ -18,6 +18,8 @@ export interface MovimientoAnotado extends MovimientoBase<Date> {
   anulado: { en: Date; motivo: string } | null;
   cambios: Cambio[];
 }
+
+type Db = Prisma.TransactionClient;
 
 const CON_CAMBIOS = { cambios: { orderBy: { id: 'asc' } } } satisfies Prisma.MovimientoInclude;
 type FilaMovimiento = Prisma.MovimientoGetPayload<{ include: typeof CON_CAMBIOS }>;
@@ -55,14 +57,60 @@ const aMovimiento = (fila: FilaMovimiento): MovimientoAnotado => ({
 });
 
 /** Todos los movimientos de un cliente, en el orden del cuaderno. Sirve también dentro de una transacción. */
-export async function movimientosDe(
-  db: Prisma.TransactionClient,
-  clienteId: number,
-): Promise<MovimientoAnotado[]> {
+export async function movimientosDe(db: Db, clienteId: number): Promise<MovimientoAnotado[]> {
   const filas = await db.movimiento.findMany({
     where: { clienteId },
     include: CON_CAMBIOS,
     orderBy: { id: 'asc' },
   });
   return filas.map(aMovimiento);
+}
+
+/** Un movimiento no cambia de cliente. `undefined` si no existe. */
+export async function clienteDe(db: Db, id: number): Promise<number | undefined> {
+  const fila = await db.movimiento.findUnique({ where: { id }, select: { clienteId: true } });
+  return fila?.clienteId;
+}
+
+export async function anotar(
+  db: Db,
+  clienteId: number,
+  { monto, ...datos }: NuevoMovimiento,
+): Promise<void> {
+  await db.movimiento.create({ data: { ...datos, clienteId, montoCentimos: monto } });
+}
+
+type DatosFiado = Pick<CambioFiado, 'monto' | 'descripcion' | 'fechaCompra'>;
+type CambioNuevo = Omit<Cambio, 'en'>;
+
+/** Guarda los datos nuevos y una entrada en «Ver cambios» por cada uno (RN-18). */
+export async function editar(
+  db: Db,
+  id: number,
+  { monto, descripcion, fechaCompra }: DatosFiado,
+  cambios: CambioNuevo[],
+): Promise<void> {
+  await db.movimiento.update({
+    where: { id },
+    data: {
+      montoCentimos: monto,
+      descripcion,
+      fechaCompra,
+      cambios: {
+        create: cambios.map(({ campo, anterior, nuevo, motivo }) => ({
+          campo: campo === 'fechaCompra' ? 'fecha_compra' : campo,
+          valorAnterior: String(anterior),
+          valorNuevo: String(nuevo),
+          motivo,
+        })),
+      },
+    },
+  });
+}
+
+export async function anular(db: Db, id: number, motivo: string): Promise<void> {
+  await db.movimiento.update({
+    where: { id },
+    data: { anuladoEn: new Date(), motivoAnulacion: motivo },
+  });
 }

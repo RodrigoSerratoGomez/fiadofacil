@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { ERRORES, VALIDACION } from '../mensajes';
+import { sinCaracterNulo } from './texto';
 
 const nombre = z
   .string({ error: ({ input }) => (input == null ? VALIDACION.nombreVacio : VALIDACION.nombre) })
+  .refine(sinCaracterNulo, { error: VALIDACION.nombre, abort: true })
   .transform((texto) => texto.trim().replace(/\s+/g, ' '))
   .pipe(
     z

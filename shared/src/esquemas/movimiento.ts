@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { esNumero, solesACentimos, tieneMaximoDosDecimales } from '../dinero';
 import { ERRORES, VALIDACION } from '../mensajes';
+import { sinCaracterNulo } from './texto';
 
 const MONTO_MAXIMO_SOLES = 10_000;
 const TOLERANCIA_RELOJ_MS = 60_000;
@@ -40,6 +41,7 @@ const monto = z
 
 const descripcion = z
   .string({ error: VALIDACION.descripcionVacia })
+  .refine(sinCaracterNulo, { error: VALIDACION.descripcionVacia, abort: true })
   .trim()
   .min(1, VALIDACION.descripcionVacia)
   .max(120, VALIDACION.descripcionLarga);
@@ -78,6 +80,7 @@ export const cambioFiado = z
       fechaCompra: fechaCompra.optional(),
       motivo: z
         .string({ error })
+        .refine(sinCaracterNulo, { error, abort: true })
         .trim()
         .max(120, VALIDACION.motivoLargo)
         .transform((texto) => texto || undefined)
@@ -96,6 +99,7 @@ export const anulacion = z.object(
   {
     motivo: z
       .string({ error: VALIDACION.motivoVacio })
+      .refine(sinCaracterNulo, { error: VALIDACION.motivoVacio, abort: true })
       .trim()
       .min(1, VALIDACION.motivoVacio)
       .max(120, VALIDACION.motivoLargo),

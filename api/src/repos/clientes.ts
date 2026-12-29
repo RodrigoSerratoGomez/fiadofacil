@@ -16,18 +16,20 @@ type DatosCliente = Pick<Prisma.ClienteCreateInput, 'nombre' | 'nombreBusqueda' 
 export const crear = (db: Db, data: DatosCliente): Promise<Cliente> =>
   db.cliente.create({ data, select: CLIENTE });
 
-/** `undefined` si el cliente no existe. */
-export async function editar(
-  db: Db,
-  id: number,
-  data: Partial<DatosCliente>,
-): Promise<Cliente | undefined> {
-  const [cliente] = await db.cliente.updateManyAndReturn({ where: { id }, data, select: CLIENTE });
-  return cliente;
-}
+export const editar = (db: Db, id: number, data: Partial<DatosCliente>): Promise<Cliente> =>
+  db.cliente.update({ where: { id }, data, select: CLIENTE });
 
 export const buscarPorId = (db: Db, id: number): Promise<Cliente | null> =>
   db.cliente.findUnique({ where: { id }, select: CLIENTE });
+
+/**
+ * Bloquea al cliente hasta que termine la transacción: nadie más anota en su cuenta (E2.5 §3).
+ * `false` si no existe.
+ */
+export async function bloquear(tx: Db, id: number): Promise<boolean> {
+  const filas = await tx.$queryRaw<unknown[]>`SELECT id FROM cliente WHERE id = ${id} FOR UPDATE`;
+  return filas.length > 0;
+}
 
 export const buscarPorCelular = (db: Db, celular: string): Promise<Cliente | null> =>
   db.cliente.findUnique({ where: { celular }, select: CLIENTE });

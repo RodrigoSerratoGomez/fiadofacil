@@ -2,9 +2,9 @@ import { posix } from 'node:path';
 import express, { type Express } from 'express';
 import type { Pool } from 'pg';
 import { errores, rutaInexistente } from './middlewares/errores';
-import { falloSimulado } from './middlewares/falloSimulado';
 import { crearPrisma } from './repos/base';
 import { clientes } from './rutas/clientes';
+import { movimientos } from './rutas/movimientos';
 import { salud } from './rutas/salud';
 
 interface Opciones {
@@ -18,13 +18,14 @@ interface Opciones {
 /** Arma la app sin abrir un puerto, para probarla con supertest. */
 export function crearApp({ base, web, simularFalloPagos }: Opciones): Express {
   const app = express();
+  const db = crearPrisma(base);
 
   // Todo cuerpo se lee como JSON: el curl de N-2 (E2.6 §3) no manda Content-Type
   app.use('/api', express.json({ type: () => true }));
 
   app.get('/api/salud', salud(base));
-  app.post('/api/clientes/:id/movimientos', falloSimulado(simularFalloPagos));
-  app.use('/api/clientes', clientes(crearPrisma(base)));
+  app.use('/api/clientes', clientes(db));
+  app.use('/api', movimientos(db, simularFalloPagos));
   app.use('/api', rutaInexistente);
 
   app.use(express.static(web));

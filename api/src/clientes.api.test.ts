@@ -141,15 +141,33 @@ describe('R-05 · edición', () => {
     expect(await nombres({ estado: 'todos', q: 'pepe' })).toEqual([]);
   });
 
-  it('cambia solo el celular; guardar el mismo también vale', async () => {
-    const id = await guardar('Pepe Pérez');
-    for (let vez = 0; vez < 2; vez++) {
-      const res = await api
-        .patch(`/api/clientes/${id}`)
-        .send({ celular: '912 345 678' })
-        .expect(200);
-      expect(res.body.cliente).toMatchObject({ nombre: 'Pepe Pérez', celular: '912345678' });
-    }
+  it.each([
+    [{ celular: '912 345 678' }, { nombre: 'Pepe Pérez', celular: '912345678' }],
+    [
+      { nombre: 'Pepe Pérez', celular: '912345678' },
+      { nombre: 'Pepe Pérez', celular: '912345678' },
+    ],
+    [
+      { nombre: 'José Núñez', celular: '987 654 321' },
+      { nombre: 'José Núñez', celular: '987654321' },
+    ],
+  ])('con un dato distinto basta: %j', async (datos, esperado) => {
+    const id = await guardar('Pepe Pérez', [], { celular: '987654321' });
+    const res = await api.patch(`/api/clientes/${id}`).send(datos).expect(200);
+    expect(res.body.cliente).toMatchObject(esperado);
+    expect(await db.cliente.findUnique({ where: { id } })).toMatchObject(esperado);
+  });
+
+  it.each([
+    { nombre: 'Pepe Pérez', celular: '987654321' },
+    { nombre: '  Pepe   Pérez ' },
+    { celular: '987 654 321' },
+  ])('con los valores que ya tiene, 400 como un cambio vacío: %j', async (datos) => {
+    const id = await guardar('Pepe Pérez', [], { celular: '987654321' });
+    const antes = await db.cliente.findUnique({ where: { id } });
+    const res = await api.patch(`/api/clientes/${id}`).send(datos).expect(400);
+    expect(res.body).toEqual({ error: { ...E08, campos: {} } });
+    expect(await db.cliente.findUnique({ where: { id } })).toEqual(antes);
   });
 
   it('con {}: 400', async () => {

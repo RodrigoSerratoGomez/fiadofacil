@@ -284,6 +284,25 @@ describe('U-03 · filtros', () => {
   });
 });
 
+describe('U-03 · carácter nulo (E2.6 §3)', () => {
+  it.each(['\0', 'Pepe\0', '\0'.repeat(130)])(
+    '%j se rechaza con el mensaje de su campo',
+    (texto) => {
+      expect(errores(nuevoCliente, { ...cliente, nombre: texto })).toEqual({ nombre: [V01] });
+      expect(errores(cambioCliente, { nombre: texto })).toEqual({ nombre: [V01] });
+      for (const movimiento of [fiado, pago])
+        expect(errores(nuevoMovimiento, { ...movimiento, descripcion: texto })).toEqual({
+          descripcion: [V06],
+        });
+      expect(errores(cambioFiado, { descripcion: texto })).toEqual({ descripcion: [V06] });
+      expect(errores(cambioFiado, { monto: 20, motivo: texto })).toEqual({ motivo: [E08] });
+      expect(errores(anulacion, { motivo: texto })).toEqual({ motivo: [V10] });
+      for (const filtros of [filtrosClientes, filtrosFiados])
+        expect(errores(filtros, { q: texto })).toEqual({ q: [E08] });
+    },
+  );
+});
+
 describe('U-03 · errores del API', () => {
   it('E-02 lleva la deuda con su formato', () => {
     expect(ERRORES.PAGO_MAYOR_DEUDA.mensaje(4550)).toBe(

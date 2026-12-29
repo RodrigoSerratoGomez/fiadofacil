@@ -7,7 +7,7 @@ import {
   type FiltrosClientes,
   type NuevoCliente,
 } from '@fiadofacil/shared';
-import { ErrorApi } from '../error';
+import { cambioVacio, ErrorApi } from '../error';
 import type { PrismaClient } from '../generado/prisma/client';
 import * as repo from '../repos/clientes';
 import { movimientosDe } from '../repos/movimientos';
@@ -50,21 +50,20 @@ export const crearCliente = (db: PrismaClient, { nombre, celular }: NuevoCliente
     repo.crear(db, { nombre, nombreBusqueda: normalizar(nombre), celular }),
   );
 
-/** R-05: sin historial (RN-04). */
-export async function editarCliente(
-  db: PrismaClient,
-  id: number,
-  { nombre, celular }: CambioCliente,
-) {
-  const cliente = await sinRepetirCelular(db, celular, () =>
+/** R-05: solo guarda lo que de verdad cambia (E2.6 §3). Sin historial (RN-04). */
+export async function editarCliente(db: PrismaClient, id: number, datos: CambioCliente) {
+  const actual = await repo.buscarPorId(db, id);
+  if (!actual) throw noExiste();
+  const nombre = datos.nombre === actual.nombre ? undefined : datos.nombre;
+  const celular = datos.celular === actual.celular ? undefined : datos.celular;
+  if (nombre === undefined && celular === undefined) throw cambioVacio();
+  return sinRepetirCelular(db, celular, () =>
     repo.editar(db, id, {
       nombre,
       nombreBusqueda: nombre === undefined ? undefined : normalizar(nombre),
       celular,
     }),
   );
-  if (!cliente) throw noExiste();
-  return cliente;
 }
 
 /** R-06: el saldo y los estados se calculan, nunca se guardan (ADR-04). */
