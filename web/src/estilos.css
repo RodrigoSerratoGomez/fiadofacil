@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+/* Figtree, la letra del lienzo (E2.8): un solo archivo variable, con su licencia al lado */
+@font-face {
+  font-family: Figtree;
+  src: url('/fuentes/figtree.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where([data-tema=oscuro], [data-tema=oscuro] *));
+
+/* Paleta C · Grafito + lima (E2.3 §1). Los contrastes están medidos en UX_UI_ronda2 §2 */
+:root {
+  color-scheme: light;
+  --fondo: #f5f6f7;
+  --superficie: #ffffff;
+  --superficie-2: #eceef1;
+  --tinta: #15181d;
+  --secundario: #4b5563;
+  --borde: #dadde2;
+  --borde-control: #858c97;
+  --primario: #1f2937;
+  --sobre-primario: #ffffff;
+  --acento: #a3e635;
+  --sobre-acento: #1a2e05;
+  --enlace: #3f6212;
+  --foco: #4d7c0f;
+  --foco-en-menu: #a3e635;
+  --menu: #1f2937;
+  --menu-tinta: #d1d5db;
+  --menu-control: #374151;
+  --menu-elegido: #ffffff;
+  --sobre-menu-elegido: #15181d;
+  --pendiente: #334155;
+  --pendiente-fondo: #e7ecf2;
+  --parcial: #92400e;
+  --parcial-fondo: #fef3c7;
+  --pagado: #166534;
+  --pagado-fondo: #dcfce7;
+  --anulado: #9f1239;
+  --anulado-fondo: #ffe4e6;
+  --error: #b91c1c;
+  --error-fondo: #fef2f2;
+  --peligro: #b91c1c;
+  --sobre-peligro: #ffffff;
+}
+
+[data-tema='oscuro'] {
+  color-scheme: dark;
+  --fondo: #0f1115;
+  --superficie: #1a1d23;
+  --superficie-2: #242830;
+  --tinta: #e5e7eb;
+  --secundario: #a7adb8;
+  --borde: #2c313a;
+  --borde-control: #6b7280;
+  --primario: #e5e7eb;
+  --sobre-primario: #0f1115;
+  --enlace: #bef264;
+  --foco: #a3e635;
+  --menu: #1a1d23;
+  --menu-tinta: #a7adb8;
+  --menu-control: #242830;
+  --menu-elegido: #1a1d23;
+  --sobre-menu-elegido: #e5e7eb;
+  --pendiente: #cbd5e1;
+  --pendiente-fondo: #1f2937;
+  --parcial: #fcd34d;
+  --parcial-fondo: #3b2a07;
+  --pagado: #86efac;
+  --pagado-fondo: #0b2e1a;
+  --anulado: #fda4af;
+  --anulado-fondo: #3f0d1c;
+  --error: #f87171;
+  --error-fondo: #2b1418;
+  --peligro: #f87171;
+  --sobre-peligro: #0f1115;
+}
+
+@theme inline {
+  --font-sans: Figtree, system-ui, sans-serif;
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-tinta: var(--tinta);
+  --color-secundario: var(--secundario);
+  --color-borde: var(--borde);
+  --color-borde-control: var(--borde-control);
+  --color-primario: var(--primario);
+  --color-sobre-primario: var(--sobre-primario);
+  --color-acento: var(--acento);
+  --color-sobre-acento: var(--sobre-acento);
+  --color-enlace: var(--enlace);
+  --color-menu: var(--menu);
+  --color-menu-tinta: var(--menu-tinta);
+  --color-menu-control: var(--menu-control);
+  --color-menu-elegido: var(--menu-elegido);
+  --color-sobre-menu-elegido: var(--sobre-menu-elegido);
+  --color-pendiente: var(--pendiente);
+  --color-pendiente-fondo: var(--pendiente-fondo);
+  --color-parcial: var(--parcial);
+  --color-parcial-fondo: var(--parcial-fondo);
+  --color-pagado: var(--pagado);
+  --color-pagado-fondo: var(--pagado-fondo);
+  --color-anulado: var(--anulado);
+  --color-anulado-fondo: var(--anulado-fondo);
+  --color-error: var(--error);
+  --color-error-fondo: var(--error-fondo);
+  --color-peligro: var(--peligro);
+  --color-sobre-peligro: var(--sobre-peligro);
+}
+
+@layer base {
+  body {
+    background: var(--fondo);
+    color: var(--tinta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* Foco visible en todo lo que se puede enfocar (N-7). Un radio oculto lo muestra en su etiqueta */
+  :focus-visible,
+  label:has(> input.sr-only:focus-visible) {
+    outline: 3px solid var(--foco);
+    outline-offset: 2px;
+  }
+
+  /* Con una ventana abierta, la página de atrás no se desplaza */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
