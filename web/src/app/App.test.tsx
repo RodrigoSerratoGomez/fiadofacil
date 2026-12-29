@@ -1,17 +1,42 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { calcularCuenta } from '@fiadofacil/shared';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import '../pruebas/ventanas';
 import { App } from './App';
 import { LimiteDeError } from './LimiteDeError';
 
+const en = '2026-12-15T19:35:00Z';
+const nombreDe = (id: unknown) => (id === '8' ? 'Rosa Díaz' : 'Pepe Pérez');
+const arroz = {
+  id: 1,
+  tipo: 'fiado' as const,
+  monto: 1000,
+  descripcion: 'Arroz',
+  medio: null,
+  fechaCompra: en,
+  registradoEn: en,
+  anulado: null,
+  cambios: [],
+};
+
 const servidor = setupServer(
+  http.get('*/api/clientes/:id', ({ params: { id } }) =>
+    HttpResponse.json({
+      cliente: { id: Number(id), nombre: nombreDe(id), celular: '987654321', creadoEn: en },
+      ...calcularCuenta([arroz]),
+    }),
+  ),
   http.get('*/api/clientes', () =>
     HttpResponse.json({ items: [], pagina: 1, porPagina: 10, total: 0, totalSinFiltro: 0 }),
   ),
   http.get('*/api/resumen', () => HttpResponse.json({ totalClientes: 0, clientesQueDeben: 0 })),
-  http.get('*/api/fiados', () => HttpResponse.json({ items: [], total: 0 })),
+  http.get('*/api/fiados', () =>
+    HttpResponse.json({ items: [], filtroCliente: null, pagina: 1, porPagina: 10, total: 0 }),
+  ),
 );
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => servidor.close());
@@ -40,15 +65,94 @@ describe('App · rutas', () => {
   });
 });
 
-describe('App · foco', () => {
-  it.each([
-    ['/', 'Clientes', 'Mis clientes'],
-    ['/no-existe', 'Ir al inicio', 'Inicio'],
-  ])('de %s con «%s», el foco va al título «%s»', async (url, enlace, titulo) => {
-    abrir(url);
-    fireEvent.click(screen.getByRole('link', { name: enlace }));
-    const h1 = await screen.findByRole('heading', { level: 1, name: titulo });
-    await waitFor(() => expect(document.activeElement).toBe(h1));
+const pulsarEnter = async (elemento: HTMLElement) => {
+  act(() => elemento.focus());
+  await userEvent.keyboard('{Enter}');
+};
+const enfocado = (titulo: string) =>
+  waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: titulo })),
+  );
+const irAlContenido = () => pulsarEnter(screen.getByRole('link', { name: 'Ir al contenido' }));
+/** El de la barra del celular o, dentro de `<main>`, el de PC. */
+const botonAtras = (donde: 'banner' | 'main') =>
+  within(screen.getByRole(donde)).getByRole('button', { name: 'Atrás' });
+const direccion = () => window.location.pathname + window.location.search + window.location.hash;
+
+describe('App · «Ir al contenido»', () => {
+  it('enfoca `<main>` y no agrega nada al historial', async () => {
+    abrir('/clientes?estado=todos&orden=saldo');
+    const antes = [window.history.length, window.history.state, direccion()];
+    await irAlContenido();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    expect([window.history.length, window.history.state, direccion()]).toEqual(antes);
+  });
+
+  it.each(['banner', 'main'] as const)(
+    'después, «← Atrás» de la cuenta (%s) vuelve con los mismos filtros',
+    async (donde) => {
+      const lista = '/clientes?estado=todos&orden=saldo';
+      window.history.pushState({ idx: 0 }, '', lista);
+      window.history.pushState({ idx: 1 }, '', '/clientes/7');
+      render(<App />);
+      await screen.findByRole('heading', { level: 1, name: 'Pepe Pérez' });
+      await irAlContenido();
+      await pulsarEnter(botonAtras(donde));
+      await enfocado('Mis clientes');
+      expect(direccion()).toBe(lista);
+    },
+  );
+});
+
+describe('App · foco al cambiar de pantalla', () => {
+  it('desde el menú, va al título', async () => {
+    abrir('/');
+    for (const [enlace, titulo] of [
+      ['Clientes', 'Mis clientes'],
+      ['Fiados', 'Mis fiados'],
+      ['Inicio', 'Inicio'],
+    ] as const) {
+      await pulsarEnter(within(screen.getByRole('navigation')).getByRole('link', { name: enlace }));
+      await enfocado(titulo);
+    }
+  });
+
+  it('desde una dirección que no existe, va al título', async () => {
+    abrir('/no-existe');
+    await pulsarEnter(screen.getByRole('link', { name: 'Ir al inicio' }));
+    await enfocado('Inicio');
+  });
+
+  it('si el foco estaba en `<main>`, va al título', async () => {
+    window.history.pushState({ idx: 0 }, '', '/clientes');
+    window.history.pushState({ idx: 1 }, '', '/clientes/7');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Pepe Pérez' });
+    await irAlContenido();
+    act(() => window.history.back());
+    await enfocado('Mis clientes');
+    await irAlContenido();
+    act(() => window.history.forward());
+    await enfocado('Pepe Pérez');
+  });
+
+  it('de una cuenta a otra con «← Atrás», va al título aunque el botón siga ahí', async () => {
+    window.history.pushState({ idx: 0 }, '', '/clientes/7');
+    window.history.pushState({ idx: 1 }, '', '/clientes/8');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Rosa Díaz' });
+    await pulsarEnter(botonAtras('main'));
+    await enfocado('Pepe Pérez');
+  });
+
+  it('con `?registrar=`, se queda en Monto', async () => {
+    window.history.pushState({ idx: 0 }, '', '/clientes/7?registrar=pago');
+    window.history.pushState({ idx: 1 }, '', '/clientes');
+    render(<App />);
+    await irAlContenido();
+    act(() => window.history.back());
+    const monto = await screen.findByRole('textbox', { name: /^Monto/ });
+    await waitFor(() => expect(document.activeElement).toBe(monto));
   });
 });
 

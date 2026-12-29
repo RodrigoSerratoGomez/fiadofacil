@@ -52,6 +52,11 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col pb-16 lg:flex-row lg:pb-0">
       <a
         href="#contenido"
+        onClick={(e) => {
+          // Sin navegar: una entrada más en el historial dejaría a «← Atrás» sin los filtros (ADR-06)
+          e.preventDefault();
+          document.querySelector('main')?.focus();
+        }}
         className="sr-only z-20 rounded-[10px] bg-superficie px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-1.5 focus:left-2"
       >
         {TEXTOS.irAlContenido}

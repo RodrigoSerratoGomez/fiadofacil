@@ -9,9 +9,11 @@ export function useFocoAlTitulo() {
     if (anterior.current === pathname) return;
     anterior.current = pathname;
     const contenido = document.querySelector('main');
-    // Si la pantalla ya puso el foco en un campo, se respeta
+    // Si la pantalla ya puso el foco en un campo, se respeta. En un botón, no: el «← Atrás» de PC
+    // sigue ahí al pasar de una cuenta a otra
     const { activeElement } = document;
-    if (activeElement !== contenido && contenido?.contains(activeElement)) return;
+    if (contenido?.contains(activeElement) && activeElement?.matches('input, select, textarea'))
+      return;
     contenido?.querySelector('h1')?.focus();
   }, [pathname]);
 }
