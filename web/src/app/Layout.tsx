@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import { TEXTOS } from '../textos';
 import { Icono, type NombreIcono } from '../ui/Icono';
+import { AvisosFlotantes } from './AvisosFlotantes';
 import { BotonTema, SelectorTema } from './SelectorTema';
 import { useTema } from './tema';
 
@@ -82,6 +83,8 @@ export function Layout() {
           <SelectorTema {...tema} />
         </div>
       </nav>
+
+      <AvisosFlotantes />
 
       <main
         id="contenido"

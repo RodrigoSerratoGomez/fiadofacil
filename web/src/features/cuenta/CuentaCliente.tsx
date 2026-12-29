@@ -1,5 +1,5 @@
 import { formatearSoles } from '@fiadofacil/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { api, ErrorApi, type CuentaCliente as Datos } from '../../api';
@@ -11,6 +11,7 @@ import { Cargando, ErrorDeCarga } from '../../ui/Estados';
 import { VentanaCliente } from '../clientes/VentanaCliente';
 import { FormularioMovimiento } from './FormularioMovimiento';
 import { Movimientos } from './Movimientos';
+import { claveAnotar } from './useAnotar';
 
 const T = TEXTOS.cuenta;
 const ID_MAXIMO = 2 ** 31 - 1;
@@ -48,10 +49,12 @@ function Saldo({ cuenta: { saldo, cuentaActual, saldadaEl } }: { cuenta: Datos['
 
 function Contenido({ id }: { id: number }) {
   const [editando, setEditando] = useState(false);
+  const anotando = useIsMutating({ mutationKey: claveAnotar(id) }) > 0;
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['cuenta', id],
     queryFn: ({ signal }) => api.cuenta(id, signal),
-    enabled: id > 0,
+    // Mientras se anota, una recarga pisaría el saldo provisional; al terminar se vuelve a pedir
+    enabled: id > 0 && !anotando,
   });
   const noExiste =
     id === 0 ||
@@ -111,11 +114,7 @@ function Contenido({ id }: { id: number }) {
         <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-5">
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-0 lg:-m-2 lg:max-h-dvh lg:overflow-y-auto lg:p-2">
             <Saldo cuenta={data.cuenta} />
-            <FormularioMovimiento
-              clienteId={id}
-              saldo={data.cuenta.saldo}
-              sinMovimientos={data.movimientos.length === 0}
-            />
+            <FormularioMovimiento cuenta={data} anotando={anotando} />
           </div>
           <Movimientos movimientos={data.movimientos} />
         </div>

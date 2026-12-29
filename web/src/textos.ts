@@ -136,7 +136,47 @@ export const TEXTOS = {
     nota: (deuda: string) => `Se paga primero lo más antiguo · debe ${deuda}`,
     boton: { fiado: 'Registrar fiado', pago: 'Registrar pago' },
     guardando: 'Guardando…',
-    fiadoAnotado: (monto: string, descripcion: string) => `Fiado anotado: ${monto} ${descripcion}`,
+    // T-80
+    fiadoAnotado: (monto: string) => `Fiado anotado: ${monto}`,
+    pagoRegistrado: (monto: string) => `Pago registrado: ${monto}`,
+    /** El que se había quedado sin respuesta, descubierto mientras se confirma otro. */
+    pagoDescubierto: (monto: string, descripcion: string) =>
+      `Pago registrado: ${monto} · ${descripcion}`,
+    pagoFallido: 'No se pudo registrar el pago',
+    saldoVolvio: (saldo: string) =>
+      `El saldo volvió a ${saldo}. Lo que escribiste sigue en el formulario.`,
+    // T-79
+    falloAlSalir: {
+      fiado: (nombre: string) => `No se pudo anotar el fiado de ${nombre}`,
+      pago: (nombre: string) => `No se pudo registrar el pago de ${nombre}`,
+    },
+    verSuCuenta: 'Ver su cuenta',
+  },
+  // T-60
+  confirmarPago: {
+    titulo: '¿Registrar este pago?',
+    /** «S/ 30.00 por Yape». Como en T-44, «Otro» no se nombra. */
+    medio: {
+      efectivo: 'en efectivo',
+      yape: 'por Yape',
+      plin: 'por Plin',
+      transferencia: 'por transferencia',
+    },
+    debe: 'Debe',
+    quedaraEn: 'quedará en',
+    primeroLoAntiguo: (partes: readonly string[]) =>
+      `Se paga primero lo más antiguo: ${partes.join(' y ')}`,
+    quedanPagados: ([primero = '', segundo, ...otros]: readonly string[]) =>
+      segundo === undefined
+        ? `«${primero}» queda pagado`
+        : otros.length === 0
+          ? `«${primero}» y «${segundo}» quedan pagados`
+          : `«${primero}» y ${otros.length + 1} más quedan pagados`,
+    quedaParcial: (descripcion: string, falta: string) =>
+      `«${descripcion}» queda parcial, falta ${falta}`,
+    siguePendiente: (descripcion: string) => `«${descripcion}» sigue pendiente`,
+    confirmar: 'Sí, registrar pago',
+    volver: 'Volver',
   },
   // T-61, y T-46 mientras se guarda
   ventanaCliente: {

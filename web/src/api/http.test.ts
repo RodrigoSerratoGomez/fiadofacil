@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { api, ErrorApi } from './index';
 
 const servidor = setupServer();
@@ -89,7 +89,37 @@ describe('Cliente HTTP · errores', () => {
     ],
   ])('%s: ERROR_INTERNO con su texto, sin detalles técnicos', async (_, respuesta) => {
     servidor.use(http.get('*/api/resumen', respuesta));
-    expect(await fallo(api.resumen())).toMatchObject({ codigo: 'ERROR_INTERNO', message: E09 });
+    expect(await fallo(api.resumen())).toMatchObject({
+      codigo: 'ERROR_INTERNO',
+      message: E09,
+      sinRespuesta: true,
+    });
+  });
+});
+
+describe('Cliente HTTP · tiempo límite', () => {
+  it('a los 15 segundos corta la petición, y no antes', async () => {
+    vi.useFakeTimers();
+    let cortada = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_, init) =>
+        new Promise((_listo, rechazar) =>
+          init?.signal?.addEventListener('abort', () => {
+            cortada = true;
+            rechazar(new DOMException('Cortada', 'AbortError'));
+          }),
+        ),
+    );
+    try {
+      const pendiente = fallo(api.clientes({}, new AbortController().signal));
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(cortada).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pendiente).toMatchObject({ message: E09, sinRespuesta: true });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 });
 

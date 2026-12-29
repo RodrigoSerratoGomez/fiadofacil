@@ -10,8 +10,16 @@ export class ErrorApi extends Error {
     readonly campos: Readonly<Record<string, string>> = {},
     /** Solo en `CELULAR_REPETIDO`: el cliente que ya tiene ese celular. */
     readonly clienteId?: number,
+    /** No llegó una respuesta del API: no se sabe si guardó lo que se envió. */
+    readonly sinRespuesta = false,
   ) {
     super(mensaje);
+  }
+
+  /** Se acabó el tiempo, se cortó la red o llegó algo fuera del contrato: E-09, sin detalles técnicos (E2.3 §5). */
+  static sinRespuesta() {
+    const { mensaje } = ERRORES.ERROR_INTERNO;
+    return new ErrorApi('ERROR_INTERNO', mensaje, {}, undefined, true);
   }
 }
 
@@ -21,13 +29,12 @@ const esObjeto = (dato: unknown): dato is Record<string, unknown> =>
 const esCodigo = (dato: unknown): dato is CodigoError =>
   typeof dato === 'string' && Object.hasOwn(ERRORES, dato);
 
-/** Sin red o con una respuesta fuera del contrato: E-09, sin detalles técnicos (E2.3 §5). */
-const errorInterno = () => new ErrorApi('ERROR_INTERNO', ERRORES.ERROR_INTERNO.mensaje);
+const TIEMPO_LIMITE_MS = 15_000;
 
 function leerError(cuerpo: unknown): ErrorApi {
   const error = esObjeto(cuerpo) ? cuerpo.error : undefined;
   if (!esObjeto(error) || !esCodigo(error.codigo) || typeof error.mensaje !== 'string')
-    return errorInterno();
+    return ErrorApi.sinRespuesta();
   const campos: Record<string, string> = {};
   for (const [campo, mensaje] of Object.entries(esObjeto(error.campos) ? error.campos : {}))
     if (typeof mensaje === 'string') campos[campo] = mensaje;
@@ -53,7 +60,12 @@ export async function pedir<Respuesta>(
     if (valor !== undefined && valor !== '') parametros.set(clave, String(valor));
   const url = `/api${ruta}${parametros.size > 0 ? `?${parametros}` : ''}`;
 
-  const init: RequestInit = { method: metodo, signal: signal ?? null };
+  const limite = new AbortController();
+  const reloj = setTimeout(() => limite.abort(), TIEMPO_LIMITE_MS);
+  const init: RequestInit = {
+    method: metodo,
+    signal: signal ? AbortSignal.any([signal, limite.signal]) : limite.signal,
+  };
   if (cuerpo !== undefined) {
     init.headers = { 'Content-Type': 'application/json' };
     init.body = JSON.stringify(cuerpo);
@@ -68,7 +80,9 @@ export async function pedir<Respuesta>(
   } catch (error) {
     // Una petición cancelada no es un fallo: TanStack Query la descarta (N-5)
     if (signal?.aborted) throw error;
-    throw errorInterno();
+    throw ErrorApi.sinRespuesta();
+  } finally {
+    clearTimeout(reloj);
   }
   if (!ok) throw leerError(datos);
   return datos as Respuesta;

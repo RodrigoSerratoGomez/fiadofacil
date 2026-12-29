@@ -5,6 +5,7 @@ import { MisClientes } from '../features/clientes/MisClientes';
 import { CuentaCliente } from '../features/cuenta/CuentaCliente';
 import { MisFiados } from '../features/fiados/MisFiados';
 import { Inicio } from '../features/inicio/Inicio';
+import { ProveedorAvisos } from './AvisosFlotantes';
 import { Layout } from './Layout';
 import { LimiteDeError } from './LimiteDeError';
 import { NoEncontrada } from './NoEncontrada';
@@ -40,7 +41,9 @@ export function App() {
     <LimiteDeError>
       <QueryClientProvider client={consultas}>
         <BrowserRouter>
-          <Rutas />
+          <ProveedorAvisos>
+            <Rutas />
+          </ProveedorAvisos>
         </BrowserRouter>
       </QueryClientProvider>
     </LimiteDeError>

@@ -12,6 +12,20 @@ interface Props extends ComponentProps<'input'> {
   children?: ReactNode;
 }
 
+/** El mensaje junto al campo (E2.4 §1), anunciado al aparecer. */
+export function MensajeDeError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="flex items-center gap-1.5 text-base font-semibold text-error"
+    >
+      <Icono nombre="error" tamano={16} />
+      {children}
+    </p>
+  );
+}
+
 /** Acepta lo que da `register` de React Hook Form, incluido el `ref`. */
 export function Campo({
   etiqueta,
@@ -52,16 +66,7 @@ export function Campo({
           className={`h-12 w-full rounded-[10px] border-[1.5px] border-borde-control bg-superficie px-3 text-base text-tinta placeholder:text-secundario aria-invalid:border-2 aria-invalid:border-error ${prefijo ? 'pl-10 text-lg font-bold' : ''} ${icono ? 'pl-10' : ''}`}
         />
       </div>
-      {error && (
-        <p
-          id={idError}
-          role="alert"
-          className="flex items-center gap-1.5 text-base font-semibold text-error"
-        >
-          <Icono nombre="error" tamano={16} />
-          {error}
-        </p>
-      )}
+      {error && <MensajeDeError id={idError}>{error}</MensajeDeError>}
       {children}
     </div>
   );

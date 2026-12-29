@@ -6,9 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MovimientoAnotado } from '../../api';
+import { AvisosFlotantes, ProveedorAvisos } from '../../app/AvisosFlotantes';
 import { ahoraEnLima } from '../../app/formato';
+import { useFocoAlTitulo } from '../../app/useFocoAlTitulo';
 import { retener } from '../../pruebas/retener';
 import '../../pruebas/ventanas';
 import { CuentaCliente } from './CuentaCliente';
@@ -51,6 +53,10 @@ const donPepe = [
   } as Partial<MovimientoAnotado>),
 ];
 
+const E09 = 'Algo falló de nuestro lado. Inténtalo otra vez';
+const fallo500 = () =>
+  HttpResponse.json({ error: { codigo: 'ERROR_INTERNO', mensaje: E09 } }, { status: 500 });
+
 let guardados: MovimientoAnotado[] = [];
 let enviados: Record<string, unknown>[] = [];
 let respuesta: Promise<void> | undefined;
@@ -79,7 +85,16 @@ beforeEach(() => {
       const id = guardados.length + 1;
       guardados = [
         ...guardados,
-        mov(id, 'fiado', Math.round(Number(cuerpo.monto) * 100), String(cuerpo.descripcion).trim()),
+        mov(
+          id,
+          cuerpo.tipo === 'pago' ? 'pago' : 'fiado',
+          Math.round(Number(cuerpo.monto) * 100),
+          String(cuerpo.descripcion).trim(),
+          {
+            medio: (cuerpo.medio ?? null) as MovimientoAnotado['medio'],
+            fechaCompra: new Date(`${cuerpo.fechaCompra}:00-05:00`).toISOString(),
+          },
+        ),
       ];
       const { cuenta, movimientos } = calcularCuenta(guardados);
       return HttpResponse.json({ cuenta, movimiento: movimientos.at(-1) }, { status: 201 });
@@ -93,6 +108,7 @@ const retenerRespuesta = () => {
 };
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   servidor.resetHandlers();
 });
 afterAll(() => servidor.close());
@@ -101,16 +117,30 @@ function Direccion() {
   const { pathname, search } = useLocation();
   return <output data-testid="direccion">{pathname + search}</output>;
 }
+function Pantallas() {
+  useFocoAlTitulo();
+  return (
+    <Routes>
+      <Route path="/clientes" element={<h1 tabIndex={-1}>Mis clientes</h1>} />
+      <Route path="/clientes/:id" element={<CuentaCliente />} />
+    </Routes>
+  );
+}
 const abrir = (ruta = '/clientes/7') => {
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={consultas}>
       <MemoryRouter initialEntries={[ruta]}>
-        <Direccion />
-        <Link to="/clientes/8">otra cuenta</Link>
-        <Routes>
-          <Route path="/clientes/:id" element={<CuentaCliente />} />
-        </Routes>
+        <ProveedorAvisos>
+          <Direccion />
+          <Link to="/clientes/8">otra cuenta</Link>
+          <Link to="/clientes">lista</Link>
+          <Link to="/clientes/7">la cuenta</Link>
+          <AvisosFlotantes />
+          <main tabIndex={-1}>
+            <Pantallas />
+          </main>
+        </ProveedorAvisos>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -252,7 +282,7 @@ describe('Anotar un fiado', () => {
     await screen.findByRole('button', { name: 'Guardando…' });
 
     soltar();
-    await screen.findByText('Fiado anotado: S/ 12.50 arroz y aceite');
+    await screen.findByText('Fiado anotado: S/ 12.50');
     expect(screen.getByText('S/ 12.50', { selector: 'p span' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
     expect(screen.getByText('Pendiente')).toBeTruthy();
@@ -275,7 +305,7 @@ describe('Anotar un fiado', () => {
     abrir();
     await escribir('5', 'pan{Enter}{Enter}');
     soltar();
-    await screen.findByText('Fiado anotado: S/ 5.00 pan');
+    await screen.findByText('Fiado anotado: S/ 5.00');
     expect(enviados).toHaveLength(1);
   });
 
@@ -289,10 +319,10 @@ describe('Anotar un fiado', () => {
     await userEvent.type(await campo('Monto'), '9');
     expect((await campo('Monto')).value).toBe('5');
     soltar();
-    await screen.findByText('Fiado anotado: S/ 5.00 pan');
+    await screen.findByText('Fiado anotado: S/ 5.00');
     await escribir('6', 'leche');
     await enviar();
-    await screen.findByText('Fiado anotado: S/ 6.00 leche');
+    await screen.findByText('Fiado anotado: S/ 6.00');
     expect(enviados).toHaveLength(2);
   });
 
@@ -307,7 +337,7 @@ describe('Anotar un fiado', () => {
     consultas.setQueryData(['cuenta', 7], { cliente, cuenta, movimientos });
     servidor.use(http.get('*/api/clientes/7', () => new HttpResponse(null, { status: 502 })));
     soltar();
-    await screen.findByText('Fiado anotado: S/ 5.00 pan');
+    await screen.findByText('Fiado anotado: S/ 5.00');
     expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
     expect(tarjetas()).toHaveLength(1);
   });
@@ -317,7 +347,7 @@ describe('Anotar un fiado', () => {
     await escribir('5', 'pan');
     servidor.use(http.get('*/api/clientes/7', () => new HttpResponse(null, { status: 502 })));
     await enviar();
-    await screen.findByText('Fiado anotado: S/ 5.00 pan');
+    await screen.findByText('Fiado anotado: S/ 5.00');
     expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
   });
 
@@ -334,15 +364,11 @@ describe('Anotar un fiado', () => {
   });
 
   it('si el API falla, lo dice y conserva lo escrito', async () => {
-    servidor.use(
-      http.post('*/api/clientes/7/movimientos', () => new HttpResponse(null, { status: 502 })),
-    );
+    servidor.use(http.post('*/api/clientes/7/movimientos', () => fallo500()));
     abrir();
     await escribir('5', 'pan');
     await enviar();
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Algo falló de nuestro lado. Inténtalo otra vez',
-    );
+    expect((await screen.findByRole('alert')).textContent).toBe(E09);
     expect([(await campo('Monto')).value, (await campo('Descripción')).value]).toEqual([
       '5',
       'pan',
@@ -390,9 +416,955 @@ describe('El tipo Pago', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Pago' }));
     await enviar('Registrar pago');
     await screen.findByText('El monto debe ser mayor que 0');
+    expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.type(await campo('Monto'), '20');
     await enviar('Registrar pago');
-    await waitFor(() => expect(screen.queryByText('El monto debe ser mayor que 0')).toBeNull());
+    await screen.findByRole('dialog', { name: '¿Registrar este pago?' });
     expect(enviados).toEqual([]);
+  });
+});
+
+describe('Registrar un pago', () => {
+  const deuda = (soles: string) => screen.findByText(soles, { selector: 'p.text-secundario span' });
+  const falloDelApi = (status: number, error: object) =>
+    servidor.use(
+      http.post('*/api/clientes/7/movimientos', async () => {
+        await respuesta;
+        return HttpResponse.json({ error }, { status });
+      }),
+    );
+  /** Desde aquí la cuenta no se puede recargar: lo que se ve lo puso la app. */
+  const sinRecarga = () =>
+    servidor.use(http.get('*/api/clientes/7', () => new HttpResponse(null, { status: 502 })));
+  const elegir = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
+  const pedirPago = async (monto: string, medio = 'Yape') => {
+    await userEvent.type(await campo('Monto'), monto);
+    await elegir(medio);
+    await enviar('Registrar pago');
+    return screen.findByRole('dialog', { name: '¿Registrar este pago?' });
+  };
+  const confirmar = () => enviar('Sí, registrar pago');
+  const escrito = async () => [
+    (await campo('Monto')).value,
+    (await campo('Descripción')).value,
+    fecha().value,
+    screen.getByRole<HTMLInputElement>('radio', { name: 'Yape' }).checked,
+  ];
+  const abrirEnPago = async () => {
+    guardados = donPepe;
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    return consultas;
+  };
+
+  it('C-02 (N-3): el saldo baja al instante y, si el API responde 500, vuelve con el aviso y el formulario conserva lo escrito', async () => {
+    await abrirEnPago();
+    const soltar = retenerRespuesta();
+    falloDelApi(500, { codigo: 'ERROR_INTERNO', mensaje: E09 });
+    await userEvent.clear(fecha());
+    await userEvent.type(fecha(), '2026-12-20T17:45');
+    await userEvent.clear(await campo('Descripción'));
+    await userEvent.type(await campo('Descripción'), 'a cuenta');
+    await pedirPago('20');
+    sinRecarga();
+    await confirmar();
+
+    await deuda('S/ 6.00');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    // Mientras se guarda, el medio tampoco cambia
+    await elegir('Plin');
+
+    soltar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No se pudo registrar el pago' +
+        'El saldo volvió a S/ 26.00. Lo que escribiste sigue en el formulario.',
+    );
+    await deuda('S/ 26.00');
+    expect(screen.getByRole('link', { name: 'Pagos (1)' })).toBeTruthy();
+    expect(await escrito()).toEqual(['20', 'a cuenta', '2026-12-20T17:45', true]);
+  });
+
+  it('la confirmación dice cuánto, cómo, quién y en cuánto queda, y empieza en «Sí»', async () => {
+    await abrirEnPago();
+    const ventana = await pedirPago('20');
+    expect(ventana.textContent).toContain('S/ 20.00 por Yape · Pepe Pérez');
+    expect(ventana.textContent).toContain('Debe S/ 26.00 → quedará en S/ 6.00');
+    expect(ventana.textContent).toContain(
+      'Se paga primero lo más antiguo: «Balón de gas» queda pagado y «Pan» sigue pendiente',
+    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sí, registrar pago' }));
+  });
+
+  it.each([
+    ['Efectivo', 'S/ 20.00 en efectivo · Pepe Pérez'],
+    ['Plin', 'S/ 20.00 por Plin · Pepe Pérez'],
+    ['Transferencia', 'S/ 20.00 por transferencia · Pepe Pérez'],
+    ['Otro', 'S/ 20.00 · Pepe Pérez'],
+  ])('con %s, la confirmación dice «%s»', async (medio, texto) => {
+    await abrirEnPago();
+    expect((await pedirPago('20', medio)).textContent).toContain(texto);
+  });
+
+  it('«Volver» no registra nada y conserva lo escrito', async () => {
+    await abrirEnPago();
+    await pedirPago('20');
+    const antes = await escrito();
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await escrito()).toEqual(antes);
+    expect(enviados).toEqual([]);
+  });
+
+  it('si sale bien, el pago queda una sola vez, cubre lo más antiguo y el formulario se limpia', async () => {
+    await abrirEnPago();
+    const soltar = retenerRespuesta();
+    await pedirPago('20');
+    sinRecarga();
+    await confirmar();
+    await deuda('S/ 6.00');
+    soltar();
+    await screen.findByText('Pago registrado: S/ 20.00');
+    await deuda('S/ 6.00');
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Pagados (3)' })).toBeTruthy();
+    expect(titulos()).toEqual(['Pan']);
+    expect((await campo('Monto')).value).toBe('');
+    expect(document.activeElement).toBe(await campo('Monto'));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Fiado' }).checked).toBe(true);
+    // Lo que se escribió, en soles
+    expect(enviados).toEqual([
+      {
+        tipo: 'pago',
+        monto: '20',
+        descripcion: 'Pago por Yape',
+        medio: 'yape',
+        fechaCompra: expect.any(String) as string,
+      },
+    ]);
+  });
+
+  it('dos confirmaciones seguidas registran un solo pago', async () => {
+    await abrirEnPago();
+    const soltar = retenerRespuesta();
+    await pedirPago('5');
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Sí, registrar pago' }));
+    await deuda('S/ 21.00');
+    await userEvent.type(await campo('Monto'), '{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    soltar();
+    await screen.findByText('Pago registrado: S/ 5.00');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('una recarga de antes del pago no pisa el saldo provisional', async () => {
+    const consultas = await abrirEnPago();
+    const soltar = retenerRespuesta();
+    await pedirPago('20');
+    const vieja = retener();
+    let pedida = false;
+    let cortada = false;
+    servidor.use(
+      http.get(
+        '*/api/clientes/7',
+        async ({ request }) => {
+          request.signal.addEventListener('abort', () => (cortada = true));
+          pedida = true;
+          await vieja.respuesta;
+          return HttpResponse.json({ cliente, ...calcularCuenta(donPepe) });
+        },
+        { once: true },
+      ),
+    );
+    void consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await waitFor(() => expect(pedida).toBe(true));
+    await confirmar();
+    await deuda('S/ 6.00');
+    await waitFor(() => expect(cortada).toBe(true));
+    vieja.soltar();
+    // Otra recarga a mitad del pago tampoco sale
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await deuda('S/ 6.00');
+    soltar();
+    await screen.findByText('Pago registrado: S/ 20.00');
+    await deuda('S/ 6.00');
+  });
+
+  it('un pago mayor que la deuda lo dice junto a Monto, sin abrir la ventana', async () => {
+    await abrirEnPago();
+    await userEvent.type(await campo('Monto'), '26.01');
+    await enviar('Registrar pago');
+    await screen.findByText('El pago no puede ser mayor que la deuda (S/ 26.00)');
+    expect(document.activeElement).toBe(await campo('Monto'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(enviados).toEqual([]);
+  });
+
+  it('si el API rechaza el monto (409), lo dice junto a Monto y la cuenta se recarga', async () => {
+    await abrirEnPago();
+    const mensaje = 'El pago no puede ser mayor que la deuda (S/ 10.00)';
+    falloDelApi(409, { codigo: 'PAGO_MAYOR_DEUDA', mensaje });
+    await pedirPago('20');
+    // Otro equipo cobró S/ 16.00 mientras tanto
+    guardados = [...donPepe, mov(8, 'pago', 1600, 'Pago')];
+    await confirmar();
+    await screen.findByText(mensaje);
+    await deuda('S/ 10.00');
+    expect(document.activeElement).toBe(await campo('Monto'));
+    expect((await campo('Monto')).value).toBe('20');
+    expect(screen.queryByText('No se pudo registrar el pago')).toBeNull();
+  });
+
+  it('al pasar a Fiado se borra E-02, pero no los demás errores', async () => {
+    await abrirEnPago();
+    const e02 = 'El pago no puede ser mayor que la deuda (S/ 26.00)';
+    await userEvent.type(await campo('Monto'), '30');
+    await enviar('Registrar pago');
+    await screen.findByText(e02);
+    await elegir('Fiado');
+    expect(screen.queryByText(e02)).toBeNull();
+
+    await elegir('Pago');
+    await userEvent.clear(await campo('Monto'));
+    await enviar('Registrar pago');
+    await screen.findByText('El monto debe ser mayor que 0');
+    await elegir('Fiado');
+    expect(screen.getByText('El monto debe ser mayor que 0')).toBeTruthy();
+  });
+
+  it('si la deuda baja con la confirmación abierta y el pago ya no cabe, la cierra y lo dice', async () => {
+    const consultas = await abrirEnPago();
+    await pedirPago('20');
+    guardados = [...donPepe, mov(8, 'pago', 1600, 'Pago')];
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await screen.findByText('El pago no puede ser mayor que la deuda (S/ 10.00)');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(await campo('Monto'));
+    expect(enviados).toEqual([]);
+  });
+
+  it('si el API rechaza el medio (V-09), lo dice junto al medio, con el foco ahí', async () => {
+    await abrirEnPago();
+    const campos = { medio: 'Elige cómo pagó' };
+    falloDelApi(400, { codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa los datos marcados', campos });
+    await pedirPago('20');
+    await confirmar();
+    await screen.findByText('Elige cómo pagó');
+    expect(document.activeElement?.getAttribute('name')).toBe('medio');
+    expect(screen.queryByText('No se pudo registrar el pago')).toBeNull();
+  });
+
+  it('pagar todo deja la cuenta «Al día» y dice cuándo se saldó', async () => {
+    await abrirEnPago();
+    await pedirPago('26');
+    sinRecarga();
+    await confirmar();
+    await screen.findByText('Pago registrado: S/ 26.00');
+    expect(screen.getByText('Al día')).toBeTruthy();
+    const [anio, mes, dia] = ahoraEnLima().slice(0, 10).split('-');
+    expect(screen.getByText(`saldada el ${dia}/${mes}/${anio}`)).toBeTruthy();
+  });
+
+  it('`?registrar=` abre el formulario en ese tipo, con el foco en Monto', async () => {
+    guardados = donPepe;
+    for (const [valor, tipo, descripcion] of [
+      ['pago', 'Pago', 'Pago en efectivo'],
+      ['fiado', 'Fiado', ''],
+    ] as const) {
+      abrir(`/clientes/7?registrar=${valor}`);
+      const monto = await campo('Monto');
+      expect(document.activeElement).toBe(monto);
+      expect(screen.getByRole<HTMLInputElement>('radio', { name: tipo }).checked).toBe(true);
+      expect((await campo('Descripción')).value).toBe(descripcion);
+      cleanup();
+    }
+    abrir('/clientes/7?registrar=otro');
+    await campo('Monto');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Fiado' }).checked).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('Sin respuesta del servidor (E2.3 §5)', () => {
+  const rutaPost = '*/api/clientes/7/movimientos';
+  /** El API recibe el envío pero su respuesta se pierde; `guarda` dice si llegó a anotarlo. */
+  const seCorta = (guarda: boolean) =>
+    servidor.use(
+      http.post(
+        rutaPost,
+        async ({ request }) => {
+          const cuerpo = (await request.json()) as Record<string, string>;
+          enviados.push(cuerpo);
+          await respuesta;
+          if (guarda)
+            guardados = [
+              ...guardados,
+              mov(
+                guardados.length + 1,
+                cuerpo.tipo === 'pago' ? 'pago' : 'fiado',
+                Number(cuerpo.monto) * 100,
+                String(cuerpo.descripcion),
+                {
+                  medio: cuerpo.tipo === 'pago' ? 'efectivo' : null,
+                  fechaCompra: new Date(`${cuerpo.fechaCompra}:00-05:00`).toISOString(),
+                },
+              ),
+            ];
+          return HttpResponse.error();
+        },
+        { once: true },
+      ),
+    );
+  /** La siguiente vez que se pide la cuenta, falla; con `veces`, las primeras. */
+  const cuentaCaida = () => {
+    let caida = true;
+    servidor.use(http.get('*/api/clientes/7', () => (caida ? HttpResponse.error() : undefined)));
+    return () => (caida = false);
+  };
+  const pagar = async (monto: string) => {
+    await userEvent.type(await campo('Monto'), monto);
+    await enviar('Registrar pago');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sí, registrar pago' }));
+  };
+  const reintentar = async () =>
+    userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+
+  it('si el pago sí se guardó, lo da por registrado sin volver a enviarlo', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    seCorta(true);
+    await pagar('20');
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    expect((await campo('Monto')).value).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('si no se guardó, sale el error, y «Reintentar» lo registra una vez', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    seCorta(false);
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    expect(screen.getByRole('link', { name: 'Pagos (1)' })).toBeTruthy();
+    expect((await campo('Monto')).value).toBe('20');
+    await reintentar();
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(screen.queryByText('No se pudo registrar el pago')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    expect(enviados).toHaveLength(2);
+  });
+
+  it('si se corrige algo antes de «Reintentar», se confirma de nuevo y se envía lo corregido', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    seCorta(false);
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    await userEvent.clear(await campo('Monto'));
+    await userEvent.type(await campo('Monto'), '15');
+    await userEvent.clear(fecha());
+    await userEvent.type(fecha(), '2026-12-20T17:45');
+    await reintentar();
+    const ventana = await screen.findByRole('dialog');
+    expect(ventana.textContent).toContain('S/ 15.00 en efectivo');
+    expect(enviados).toHaveLength(1);
+    await enviar('Sí, registrar pago');
+    await screen.findByText('Pago registrado: S/ 15.00');
+    expect(enviados).toHaveLength(2);
+    expect(enviados[1]).toMatchObject({ monto: '15', fechaCompra: '2026-12-20T17:45' });
+  });
+
+  it('si solo se corrige la fecha, «Reintentar» también la confirma de nuevo', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    seCorta(false);
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    await userEvent.clear(fecha());
+    await userEvent.type(fecha(), '2026-12-20T17:45');
+    await reintentar();
+    await screen.findByRole('dialog');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('si no se puede recargar, «Reintentar» primero mira y no lo anota dos veces', async () => {
+    abrir();
+    await escribir('5', 'pan');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await enviar();
+    await screen.findByText(E09);
+    // Sigue sin poder mirar: tampoco envía
+    await reintentar();
+    await screen.findByText(E09);
+    expect(enviados).toHaveLength(1);
+    levantar();
+    await reintentar();
+    await screen.findByText('Fiado anotado: S/ 5.00');
+    expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('el botón del formulario también mira antes, y conserva lo que se escribió después', async () => {
+    abrir();
+    await escribir('5', 'pan');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await enviar();
+    await screen.findByText(E09);
+    levantar();
+    await userEvent.type(await campo('Descripción'), ' y leche');
+    await enviar();
+    await screen.findByText('Fiado anotado: S/ 5.00');
+    expect((await campo('Descripción')).value).toBe('pan y leche');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('uno igual que ya estaba no cuenta', async () => {
+    abrir();
+    await escribir('5', 'pan');
+    const conFecha = { fechaCompra: new Date(`${fecha().value}:00-05:00`).toISOString() };
+    cleanup();
+    guardados = [mov(1, 'fiado', 500, 'pan', conFecha)];
+    abrir();
+    await escribir('5', 'pan');
+    seCorta(false);
+    await enviar();
+    await screen.findByText(E09);
+    expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
+  });
+
+  it('si sale de la cuenta y falla, el aviso dice qué se perdió y lleva a su cuenta (T-79)', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    const soltar = retenerRespuesta();
+    seCorta(false);
+    await pagar('4.50');
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    soltar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No se pudo registrar el pago de Pepe PérezS/ 4.50 · Pago en efectivo',
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Ver su cuenta' }));
+    expect(screen.getByTestId('direccion').textContent).toBe('/clientes/7');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('T-79 también para un fiado, y si sale bien no avisa nada', async () => {
+    abrir();
+    await escribir('4.50', '2 leches');
+    let soltar = retenerRespuesta();
+    seCorta(false);
+    await enviar();
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    soltar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No se pudo anotar el fiado de Pepe PérezS/ 4.50 · 2 leches',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await userEvent.click(screen.getByRole('link', { name: 'la cuenta' }));
+    await escribir('6', 'queso');
+    soltar = retenerRespuesta();
+    await enviar();
+    await waitFor(() => expect(enviados).toHaveLength(2));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    soltar();
+    await waitFor(() => expect(guardados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'la cuenta' }));
+    await screen.findByRole('link', { name: 'Por cobrar (1)' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Fiado anotado/)).toBeNull();
+  });
+
+  it('si sale y vuelve antes de la respuesta, no se puede registrar otra vez', async () => {
+    guardados = donPepe;
+    abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    const soltar = retenerRespuesta();
+    await pagar('20');
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    await userEvent.click(screen.getByRole('link', { name: 'la cuenta' }));
+    await screen.findByRole('button', { name: 'Guardando…' });
+    // El saldo sigue siendo el provisional
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    await userEvent.type(await campo('Monto'), '20{Enter}');
+    expect((await campo('Monto')).value).toBe('');
+    soltar();
+    await screen.findByRole('button', { name: 'Registrar fiado' });
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+    expect(enviados).toHaveLength(1);
+  });
+
+  /** Se guarda un pago de S/ 20.00, se pierde su respuesta y tampoco se puede recargar la cuenta. */
+  const perderPagoDe20 = async () => {
+    guardados = donPepe;
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    return { levantar, recargar: () => consultas.invalidateQueries({ queryKey: ['cuenta', 7] }) };
+  };
+
+  it.each(['6', '3'])(
+    'dos pagos seguidos distintos: si la cuenta ya mostró el primero, el de S/ %s llega al servidor',
+    async (segundo) => {
+      const { levantar, recargar } = await perderPagoDe20();
+      await userEvent.clear(await campo('Monto'));
+      await userEvent.type(await campo('Monto'), segundo);
+      levantar();
+      await recargar();
+      // El aviso habla del primero y el segundo sigue escrito
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect((await campo('Monto')).value).toBe(segundo);
+
+      await enviar('Registrar pago');
+      const ventana = await screen.findByRole('dialog');
+      expect(ventana.textContent).toContain('Debe S/ 6.00');
+      await enviar('Sí, registrar pago');
+      await screen.findByText(`Pago registrado: S/ ${segundo}.00`);
+      expect(enviados.map(({ monto }) => monto)).toEqual(['20', segundo]);
+      expect(screen.getByRole('link', { name: 'Pagos (3)' })).toBeTruthy();
+    },
+  );
+
+  it('dos pagos seguidos iguales: si la cuenta ya mostró el primero, el segundo llega al servidor', async () => {
+    guardados = [mov(1, 'fiado', 5000, 'Balón de gas')];
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    levantar();
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await screen.findByText('Pago registrado: S/ 20.00');
+    // Ese pago ya está: ni error, ni «Reintentar», ni lo escrito
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    expect((await campo('Monto')).value).toBe('');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Pago' }));
+    await pagar('20');
+    await screen.findByRole('link', { name: 'Pagos (2)' });
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(enviados.map(({ monto }) => monto)).toEqual(['20', '20']);
+    expect(guardados).toHaveLength(3);
+  });
+
+  it('dos iguales también si se sale y se vuelve a la cuenta entre uno y otro', async () => {
+    guardados = [mov(1, 'fiado', 5000, 'Balón de gas')];
+    abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    levantar();
+    await userEvent.click(screen.getByRole('link', { name: 'la cuenta' }));
+    await screen.findByRole('link', { name: 'Pagos (1)' });
+    await userEvent.click(screen.getByRole('radio', { name: 'Pago' }));
+    await pagar('20');
+    // «Pagos (2)» ya sale con el provisional: se espera el envío
+    await waitFor(() => expect(enviados).toHaveLength(2));
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+  });
+
+  it('si se descubre con su confirmación abierta otra vez, la cierra y solo dice que se registró', async () => {
+    const { levantar, recargar } = await perderPagoDe20();
+    await enviar('Registrar pago');
+    await screen.findByRole('dialog');
+    levantar();
+    await recargar();
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/El pago no puede ser mayor/)).toBeNull();
+    expect((await campo('Monto')).value).toBe('');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('si el primero se descubre al confirmar otro, el aviso dice su monto y el otro se confirma de nuevo', async () => {
+    const { levantar } = await perderPagoDe20();
+    await userEvent.clear(await campo('Monto'));
+    levantar();
+    await pagar('6');
+    await screen.findByText('Pago registrado: S/ 20.00 · Pago en efectivo');
+    expect(enviados).toHaveLength(1);
+    expect((await campo('Monto')).value).toBe('6');
+    await enviar('Registrar pago');
+    const ventana = await screen.findByRole('dialog');
+    expect(ventana.textContent).toContain('Debe S/ 6.00 → quedará en S/ 0.00');
+    await enviar('Sí, registrar pago');
+    await screen.findByText('Pago registrado: S/ 6.00');
+    expect(enviados.map(({ monto }) => monto)).toEqual(['20', '6']);
+  });
+
+  it('si además salió de la cuenta, avisa que el otro no se registró (T-79)', async () => {
+    const { levantar } = await perderPagoDe20();
+    await userEvent.clear(await campo('Monto'));
+    levantar();
+    const vieja = retener();
+    let pedida = false;
+    servidor.use(
+      http.get(
+        '*/api/clientes/7',
+        async () => {
+          pedida = true;
+          await vieja.respuesta;
+        },
+        { once: true },
+      ),
+    );
+    await pagar('6');
+    await waitFor(() => expect(pedida).toBe(true));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    vieja.soltar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No se pudo registrar el pago de Pepe PérezS/ 6.00 · Pago en efectivo',
+    );
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('«Reintentar» usa la deuda de ahora: si el pago ya no cabe, lo dice y no lo envía', async () => {
+    guardados = donPepe;
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    seCorta(false);
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    // Otro equipo cobró S/ 16.00
+    guardados = [...donPepe, mov(8, 'pago', 1600, 'Pago')];
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await screen.findByRole('link', { name: 'Pagos (2)' });
+    await reintentar();
+    await screen.findByText('El pago no puede ser mayor que la deuda (S/ 10.00)');
+    expect(document.activeElement).toBe(await campo('Monto'));
+
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('«Reintentar» con el monto corregido confirma con la deuda de ahora', async () => {
+    guardados = donPepe;
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    seCorta(false);
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    guardados = [...donPepe, mov(8, 'pago', 1600, 'Pago')];
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await screen.findByRole('link', { name: 'Pagos (2)' });
+    await userEvent.clear(await campo('Monto'));
+    await userEvent.type(await campo('Monto'), '12');
+    await reintentar();
+    await screen.findByText('El pago no puede ser mayor que la deuda (S/ 10.00)');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  /** Sale mientras se guarda un fiado que se pierde; la cuenta queda como estaba. */
+  const perderFiadoAlSalir = async () => {
+    abrir();
+    await escribir('4.50', '2 leches');
+    const soltar = retenerRespuesta();
+    seCorta(false);
+    await enviar();
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    soltar();
+    await screen.findByRole('alert');
+  };
+  const verSuCuenta = () => userEvent.click(screen.getByRole('link', { name: 'Ver su cuenta' }));
+
+  it.each(['lista', 'la cuenta'])(
+    '«Ver su cuenta» desde «%s» lleva el foco al título',
+    async (desde) => {
+      guardados = donPepe;
+      await perderFiadoAlSalir();
+      await userEvent.click(screen.getByRole('link', { name: desde }));
+      await verSuCuenta();
+      const titulo = await screen.findByRole('heading', { level: 1, name: 'Pepe Pérez' });
+      await waitFor(() => expect(document.activeElement).toBe(titulo));
+    },
+  );
+
+  it.each(['lista', 'la cuenta'])(
+    '«Ver su cuenta» desde «%s», sin movimientos, lleva el foco a Monto',
+    async (desde) => {
+      await perderFiadoAlSalir();
+      await userEvent.click(screen.getByRole('link', { name: desde }));
+      await verSuCuenta();
+      const monto = await campo('Monto');
+      await waitFor(() => expect(document.activeElement).toBe(monto));
+    },
+  );
+
+  /** Con deuda de S/ 50.00: se guarda uno de S/ 20.00 «a cuenta», se pierde su respuesta y no se puede recargar. */
+  const perderPagoACuenta = async () => {
+    guardados = [mov(1, 'fiado', 5000, 'Balón de gas')];
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await userEvent.clear(await campo('Descripción'));
+    await userEvent.type(await campo('Descripción'), 'a cuenta');
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    return {
+      consultas,
+      levantar,
+      recargar: () => consultas.invalidateQueries({ queryKey: ['cuenta', 7] }),
+    };
+  };
+  const cambiarFecha = async () => {
+    await userEvent.clear(fecha());
+    await userEvent.type(fecha(), '2026-12-20T17:45');
+  };
+  const cambios: [string, () => Promise<unknown>, object][] = [
+    [
+      'el medio',
+      () => userEvent.click(screen.getByRole('radio', { name: 'Yape' })),
+      { medio: 'yape' },
+    ],
+    ['la fecha', cambiarFecha, { fechaCompra: '2026-12-20T17:45' }],
+    [
+      'la descripción',
+      async () => userEvent.type(await campo('Descripción'), ' de ayer'),
+      { descripcion: 'a cuenta de ayer' },
+    ],
+  ];
+  const elOtroSigueYSeEnviaUnaVez = async (esperado: object) => {
+    await screen.findByText('Pago registrado: S/ 20.00 · a cuenta');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(enviados).toHaveLength(1);
+    expect((await campo('Monto')).value).toBe('20');
+    await enviar('Registrar pago');
+    const ventana = await screen.findByRole('dialog');
+    expect(ventana.textContent).toContain('Debe S/ 30.00 → quedará en S/ 10.00');
+    await enviar('Sí, registrar pago');
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(enviados).toHaveLength(2);
+    expect(enviados[1]).toMatchObject({ monto: '20', descripcion: 'a cuenta', ...esperado });
+    expect(enviados[1]).not.toHaveProperty('fechaAMano');
+    expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+  };
+
+  it.each(cambios)(
+    'si se descubre al confirmar otro que solo cambia %s, dice cuál era y el nuevo se confirma de nuevo',
+    async (_, cambiar, esperado) => {
+      const { levantar } = await perderPagoACuenta();
+      await cambiar();
+      levantar();
+      await enviar('Registrar pago');
+      await enviar('Sí, registrar pago');
+      await elOtroSigueYSeEnviaUnaVez(esperado);
+    },
+  );
+
+  it.each(cambios)(
+    'lo mismo si lo descubre una recarga con la confirmación abierta y solo cambia %s',
+    async (_, cambiar, esperado) => {
+      const { levantar, recargar } = await perderPagoACuenta();
+      await cambiar();
+      await enviar('Registrar pago');
+      await screen.findByRole('dialog');
+      levantar();
+      await recargar();
+      await elOtroSigueYSeEnviaUnaVez(esperado);
+    },
+  );
+
+  it.each(cambios)(
+    'lo mismo si el otro ya se confirmó y no salió porque falló mirar la cuenta, y solo cambia %s',
+    async (_, cambiar, esperado) => {
+      const { levantar, recargar } = await perderPagoACuenta();
+      await cambiar();
+      await enviar('Registrar pago');
+      await enviar('Sí, registrar pago');
+      await screen.findByText('No se pudo registrar el pago');
+      levantar();
+      await recargar();
+      await elOtroSigueYSeEnviaUnaVez(esperado);
+    },
+  );
+
+  it('volver a la fecha inicial, si el primero llevaba otra, también es un cambio', async () => {
+    guardados = [mov(1, 'fiado', 5000, 'Balón de gas')];
+    abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    const inicial = fecha().value;
+    await cambiarFecha();
+    seCorta(true);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await screen.findByText('No se pudo registrar el pago');
+    await userEvent.clear(fecha());
+    await userEvent.type(fecha(), inicial);
+    levantar();
+    await enviar('Registrar pago');
+    await enviar('Sí, registrar pago');
+    await screen.findByText('Pago registrado: S/ 20.00 · Pago en efectivo');
+    expect((await campo('Monto')).value).toBe('20');
+  });
+
+  it('si se descubre con su confirmación abierta y el monto todavía cabe, el foco va a Monto', async () => {
+    const { levantar, recargar } = await perderPagoACuenta();
+    await enviar('Registrar pago');
+    await screen.findByRole('dialog');
+    levantar();
+    await recargar();
+    await screen.findByText('Pago registrado: S/ 20.00');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((await campo('Monto')).value).toBe('');
+    expect(document.activeElement).toBe(await campo('Monto'));
+  });
+
+  /** Confirma el pago del formulario y sale mientras la app mira si el anterior quedó anotado. */
+  const confirmarYSalir = async (levantar: () => void) => {
+    levantar();
+    const mirada = retener();
+    let pedida = false;
+    servidor.use(
+      http.get(
+        '*/api/clientes/7',
+        async () => {
+          pedida = true;
+          await mirada.respuesta;
+        },
+        { once: true },
+      ),
+    );
+    await enviar('Registrar pago');
+    await enviar('Sí, registrar pago');
+    await waitFor(() => expect(pedida).toBe(true));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    mirada.soltar();
+  };
+
+  it('fuera de la cuenta, T-79 sale también si solo cambió la fecha a mano', async () => {
+    const { levantar } = await perderPagoACuenta();
+    await cambiarFecha();
+    await confirmarYSalir(levantar);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No se pudo registrar el pago de Pepe PérezS/ 20.00 · a cuenta',
+    );
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('la fecha que avanza sola con el reloj no es un cambio: es el mismo pago y no sale T-79', async () => {
+    const { consultas, levantar } = await perderPagoACuenta();
+    const antes = fecha().value;
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5 * 60_000 });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(fecha().value).not.toBe(antes));
+    await confirmarYSalir(levantar);
+    await waitFor(() => expect(consultas.isMutating()).toBe(0));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(enviados).toHaveLength(1);
+  });
+
+  /** Sale mientras se guarda un pago de S/ 20.00; se pierde la respuesta y sale T-79. */
+  const perderPagoAlSalir = async (guarda: boolean) => {
+    guardados = donPepe;
+    const consultas = abrir('/clientes/7?registrar=pago');
+    await campo('Monto');
+    const soltar = retenerRespuesta();
+    seCorta(guarda);
+    const levantar = cuentaCaida();
+    await pagar('20');
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    soltar();
+    await screen.findByText('No se pudo registrar el pago de Pepe Pérez');
+    return { consultas, levantar };
+  };
+  const volverALaCuenta = () => userEvent.click(screen.getByRole('link', { name: 'la cuenta' }));
+
+  it('T-79 se quita solo cuando la cuenta ya muestra ese pago', async () => {
+    const { levantar } = await perderPagoAlSalir(true);
+    levantar();
+    await volverALaCuenta();
+    await screen.findByRole('link', { name: 'Pagos (2)' });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('T-79 se queda si la cuenta no muestra ese pago', async () => {
+    const { consultas, levantar } = await perderPagoAlSalir(false);
+    levantar();
+    await volverALaCuenta();
+    await campo('Monto');
+    await waitFor(() => expect(consultas.isFetching()).toBe(0));
+    expect(consultas.getQueryState(['cuenta', 7])?.status).toBe('success');
+    expect(screen.getByRole('alert').textContent).toContain('No se pudo registrar el pago');
+  });
+
+  it('solo se quita el T-79 de ese pago: el de otro se queda', async () => {
+    const { levantar } = await perderPagoAlSalir(true);
+    // Otro pago, que tampoco sale: aún no se puede mirar la cuenta
+    await volverALaCuenta();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Pago' }));
+    const mirada = retener();
+    let pedida = false;
+    servidor.use(
+      http.get(
+        '*/api/clientes/7',
+        async () => {
+          pedida = true;
+          await mirada.respuesta;
+          return HttpResponse.error();
+        },
+        { once: true },
+      ),
+    );
+    await pagar('6');
+    await waitFor(() => expect(pedida).toBe(true));
+    await userEvent.click(screen.getByRole('link', { name: 'lista' }));
+    mirada.soltar();
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+
+    levantar();
+    await volverALaCuenta();
+    await screen.findByRole('link', { name: 'Pagos (2)' });
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    expect(screen.getByRole('alert').textContent).toContain('S/ 6.00');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('al volver, si la recarga lo descubre con la confirmación de otro abierta, dice cuál era', async () => {
+    const { consultas, levantar } = await perderPagoAlSalir(true);
+    await volverALaCuenta();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Pago' }));
+    await userEvent.type(await campo('Monto'), '6');
+    await enviar('Registrar pago');
+    await screen.findByRole('dialog');
+    levantar();
+    await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+    await screen.findByText('Pago registrado: S/ 20.00 · Pago en efectivo');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((await campo('Monto')).value).toBe('6');
+    expect(enviados).toHaveLength(1);
+  });
+
+  it('T-79 también se quita si el pago se descubre al confirmar otro', async () => {
+    const { levantar } = await perderPagoAlSalir(true);
+    await volverALaCuenta();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Pago' }));
+    // La recarga al volver falló: se descubre recién al confirmar
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Pagos (1)' })).toBeTruthy());
+    levantar();
+    await pagar('6');
+    await screen.findByText('Pago registrado: S/ 20.00 · Pago en efectivo');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((await campo('Monto')).value).toBe('6');
   });
 });

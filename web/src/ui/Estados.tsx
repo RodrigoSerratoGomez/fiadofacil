@@ -58,6 +58,21 @@ export function BloqueError({ titulo, detalle }: PropsError) {
   );
 }
 
+/** La misma pieza en verde, para los éxitos (E2.3 §5). Lo anuncia quien lo muestra. */
+export function BloqueExito({ titulo, detalle }: PropsError) {
+  return (
+    <div className="flex items-start gap-2.5 border-l-4 border-pagado bg-pagado-fondo px-3.5 py-3">
+      <span className="text-pagado">
+        <Icono nombre="listo" />
+      </span>
+      <div className="flex flex-col gap-0.5">
+        <div className="text-base font-bold text-pagado">{titulo}</div>
+        {detalle && <p className="text-secundario">{detalle}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function ErrorDeCarga({
   alReintentar,
   ...error

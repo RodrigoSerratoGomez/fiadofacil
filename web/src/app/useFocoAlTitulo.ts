@@ -10,7 +10,8 @@ export function useFocoAlTitulo() {
     anterior.current = pathname;
     const contenido = document.querySelector('main');
     // Si la pantalla ya puso el foco en un campo, se respeta
-    if (contenido?.contains(document.activeElement)) return;
+    const { activeElement } = document;
+    if (activeElement !== contenido && contenido?.contains(activeElement)) return;
     contenido?.querySelector('h1')?.focus();
   }, [pathname]);
 }
