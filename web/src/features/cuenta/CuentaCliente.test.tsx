@@ -734,8 +734,8 @@ describe('Registrar un pago', () => {
 
 describe('Sin respuesta del servidor (E2.3 §5)', () => {
   const rutaPost = '*/api/clientes/7/movimientos';
-  /** El API recibe el envío pero su respuesta se pierde; `guarda` dice si llegó a anotarlo. */
-  const seCorta = (guarda: boolean) =>
+  /** El API recibe el envío pero su respuesta se pierde, o es un 500; `guarda` dice si llegó a anotarlo. */
+  const seCorta = (guarda: boolean, responder: () => Response = HttpResponse.error) =>
     servidor.use(
       http.post(
         rutaPost,
@@ -757,7 +757,7 @@ describe('Sin respuesta del servidor (E2.3 §5)', () => {
                 },
               ),
             ];
-          return HttpResponse.error();
+          return responder();
         },
         { once: true },
       ),
@@ -1624,4 +1624,141 @@ describe('Sin respuesta del servidor (E2.3 §5)', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     },
   );
+
+  it('si falla un pago y se descubre al enviar después un fiado, T-80 dice cuál era', async () => {
+    const { levantar } = await perderPagoDe20();
+    await userEvent.click(screen.getByRole('radio', { name: 'Fiado' }));
+    await userEvent.clear(await campo('Monto'));
+    levantar();
+    await escribir('5', 'pan');
+    await enviar();
+    await screen.findByText(DESCUBIERTO);
+    expect((await campo('Monto')).value).toBe('5');
+    expect((await campo('Descripción')).value).toBe('pan');
+    expect(enviados).toHaveLength(1);
+  });
+
+  describe('un 500 puede haberse guardado', () => {
+    /** El movimiento del último envío aparece después de haber respondido 500 (el corte cayó en el COMMIT). */
+    const seGuardaTarde = () => {
+      const cuerpo = enviados.at(-1) as Record<string, string>;
+      guardados = [
+        ...guardados,
+        mov(
+          guardados.length + 1,
+          cuerpo.tipo === 'pago' ? 'pago' : 'fiado',
+          Number(cuerpo.monto) * 100,
+          String(cuerpo.descripcion),
+          {
+            medio: cuerpo.tipo === 'pago' ? 'efectivo' : null,
+            fechaCompra: new Date(`${cuerpo.fechaCompra}:00-05:00`).toISOString(),
+          },
+        ),
+      ];
+    };
+    const abrirEnPago = async (movimientos: MovimientoAnotado[]) => {
+      guardados = movimientos;
+      const consultas = abrir('/clientes/7?registrar=pago');
+      await campo('Monto');
+      return consultas;
+    };
+    const FALLO = 'No se pudo registrar el pago';
+    const quieta = (consultas: QueryClient) =>
+      waitFor(() => expect(consultas.isMutating() + consultas.isFetching()).toBe(0));
+
+    it('un pago con 500 que sí se guardó es un éxito y no se envía otra vez', async () => {
+      await abrirEnPago(donPepe);
+      seCorta(true, fallo500);
+      await pagar('20');
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect((await campo('Monto')).value).toBe('');
+      expect(screen.getByRole('link', { name: 'Pagos (2)' })).toBeTruthy();
+      expect(enviados).toHaveLength(1);
+    });
+
+    it('un fiado con 500 que sí se guardó, también', async () => {
+      abrir();
+      await escribir('5', 'pan');
+      seCorta(true, fallo500);
+      await enviar();
+      await screen.findByText('Fiado anotado: S/ 5.00');
+      expect(screen.getByRole('link', { name: 'Por cobrar (1)' })).toBeTruthy();
+      expect(enviados).toHaveLength(1);
+    });
+
+    it('si no se guardó, sale el error y «Reintentar» lo registra una sola vez', async () => {
+      await abrirEnPago(donPepe);
+      seCorta(false, fallo500);
+      await pagar('20');
+      await screen.findByText(FALLO);
+      expect((await campo('Monto')).value).toBe('20');
+      await reintentar();
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(enviados).toHaveLength(2);
+      expect(guardados).toHaveLength(donPepe.length + 1);
+    });
+
+    it('si tampoco se puede mirar, «Reintentar» primero vuelve a mirar', async () => {
+      await abrirEnPago(donPepe);
+      seCorta(true, fallo500);
+      const levantar = cuentaCaida();
+      await pagar('20');
+      await screen.findByText(FALLO);
+      levantar();
+      await reintentar();
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(enviados).toHaveLength(1);
+      expect(guardados).toHaveLength(donPepe.length + 1);
+    });
+
+    it.each(['una recarga', '«Reintentar»'])(
+      'si se guarda después de mirar, lo descubre %s y no se envía otra vez',
+      async (como) => {
+        const consultas = await abrirEnPago(donPepe);
+        seCorta(false, fallo500);
+        await pagar('20');
+        await screen.findByText(FALLO);
+        await quieta(consultas);
+        seGuardaTarde();
+        if (como === 'una recarga') await consultas.invalidateQueries({ queryKey: ['cuenta', 7] });
+        else await reintentar();
+        await screen.findByText('Pago registrado: S/ 20.00');
+        await quieta(consultas);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect((await campo('Monto')).value).toBe('');
+        expect(enviados).toHaveLength(1);
+        expect(guardados).toHaveLength(donPepe.length + 1);
+      },
+    );
+
+    it('uno igual de antes no cuenta, y dos iguales a propósito son dos', async () => {
+      const deuda = [mov(1, 'fiado', 5000, 'Balón de gas')];
+      const consultas = await abrirEnPago(deuda);
+      await pagar('10');
+      await screen.findByText('Pago registrado: S/ 10.00');
+      await quieta(consultas);
+      await userEvent.click(screen.getByRole('radio', { name: 'Pago' }));
+      seCorta(false, fallo500);
+      await pagar('10');
+      await screen.findByText(FALLO);
+      expect(screen.getByRole('link', { name: 'Pagos (1)' })).toBeTruthy();
+      await reintentar();
+      await screen.findByRole('link', { name: 'Pagos (2)' });
+      await screen.findByText('Pago registrado: S/ 10.00');
+      expect(enviados).toHaveLength(3);
+      expect(guardados).toHaveLength(3);
+    });
+
+    it('un 409 no se guardó: no hay nada que reintentar', async () => {
+      await abrirEnPago(donPepe);
+      const mensaje = 'El pago no puede ser mayor que la deuda (S/ 10.00)';
+      seCorta(false, () =>
+        HttpResponse.json({ error: { codigo: 'PAGO_MAYOR_DEUDA', mensaje } }, { status: 409 }),
+      );
+      await pagar('20');
+      await screen.findByText(mensaje);
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    });
+  });
 });

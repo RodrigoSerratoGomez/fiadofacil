@@ -10,7 +10,10 @@ export class ErrorApi extends Error {
     readonly campos: Readonly<Record<string, string>> = {},
     /** Solo en `CELULAR_REPETIDO`: el cliente que ya tiene ese celular. */
     readonly clienteId?: number,
-    /** No llegó una respuesta del API: no se sabe si guardó lo que se envió. */
+    /**
+     * No llegó una respuesta del API, o fue un 500: no se sabe si guardó lo que se envió, y puede
+     * terminar de guardarlo después (E2.3 §5).
+     */
     readonly sinRespuesta = false,
   ) {
     super(mensaje);
@@ -31,7 +34,7 @@ const esCodigo = (dato: unknown): dato is CodigoError =>
 
 const TIEMPO_LIMITE_MS = 15_000;
 
-function leerError(cuerpo: unknown): ErrorApi {
+function leerError(cuerpo: unknown, status: number): ErrorApi {
   const error = esObjeto(cuerpo) ? cuerpo.error : undefined;
   if (!esObjeto(error) || !esCodigo(error.codigo) || typeof error.mensaje !== 'string')
     return ErrorApi.sinRespuesta();
@@ -39,7 +42,8 @@ function leerError(cuerpo: unknown): ErrorApi {
   for (const [campo, mensaje] of Object.entries(esObjeto(error.campos) ? error.campos : {}))
     if (typeof mensaje === 'string') campos[campo] = mensaje;
   const clienteId = typeof error.clienteId === 'number' ? error.clienteId : undefined;
-  return new ErrorApi(error.codigo, error.mensaje, campos, clienteId);
+  // La base puede confirmar aunque el API ya haya respondido 500. Con un 4xx no se guardó nada
+  return new ErrorApi(error.codigo, error.mensaje, campos, clienteId, status >= 500);
 }
 
 type Metodo = 'GET' | 'POST' | 'PATCH';
@@ -72,10 +76,11 @@ export async function pedir<Respuesta>(
   }
 
   let ok: boolean;
+  let status: number;
   let datos: unknown;
   try {
     const respuesta = await fetch(url, init);
-    ok = respuesta.ok;
+    ({ ok, status } = respuesta);
     datos = await respuesta.json();
   } catch (error) {
     // Una petición cancelada no es un fallo: TanStack Query la descarta (N-5)
@@ -84,6 +89,6 @@ export async function pedir<Respuesta>(
   } finally {
     clearTimeout(reloj);
   }
-  if (!ok) throw leerError(datos);
+  if (!ok) throw leerError(datos, status);
   return datos as Respuesta;
 }

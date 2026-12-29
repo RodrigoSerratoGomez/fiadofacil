@@ -157,8 +157,8 @@ export function FormularioMovimiento({ cuenta, anotando, alLlegar }: Props) {
     return nuevoMovimiento.safeParse(escrito).success && esLoMismo(datos, escrito);
   };
 
-  /** T-80. La descripción aclara cuál se registró si se confirmaba otro o si reemplaza a un error de antes. */
-  const avisarExito = ({ movimiento, datos, antes }: Anotado, seConfirmabaOtro: boolean) => {
+  /** T-80. La descripción aclara cuál se registró si se enviaba otro o si reemplaza a un error de antes. */
+  const avisarExito = ({ movimiento, datos, antes }: Anotado, seEnviabaOtro: boolean) => {
     // El último que falló aquí puede ser otro envío, también un fiado
     const fallido = sinRespuesta.current;
     const deOtroEnvio = antes !== undefined && !(fallido && esLoMismo(fallido, datos));
@@ -167,7 +167,7 @@ export function FormularioMovimiento({ cuenta, anotando, alLlegar }: Props) {
     const titulo =
       movimiento.tipo === 'fiado'
         ? T.fiadoAnotado(soles)
-        : seConfirmabaOtro || deOtroEnvio || antes === 'T-79'
+        : seEnviabaOtro || deOtroEnvio || antes === 'T-79'
           ? pagoDescubierto(movimiento)
           : T.pagoRegistrado(soles);
     quitarAviso();
@@ -224,7 +224,7 @@ export function FormularioMovimiento({ cuenta, anotando, alLlegar }: Props) {
         setFocus('monto');
         // Si lo anotado fue un envío anterior y ya se escribió otra cosa, eso se conserva
         if (sigueEscrito(anotados)) reset(limpio());
-        avisarExito(anotado, datos.tipo === 'pago' && !esLoMismo(anotados, datos));
+        avisarExito(anotado, !esLoMismo(anotados, datos));
       },
       onError: (error) => {
         sinRespuesta.current = error instanceof ErrorApi && error.sinRespuesta ? datos : null;

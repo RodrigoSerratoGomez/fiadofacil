@@ -78,6 +78,19 @@ describe('Cliente HTTP · errores', () => {
     });
   });
 
+  it('un 500 tampoco dice si se guardó; un 400, 404, 409 o 422 sí: no se guardó', async () => {
+    for (const [status, sinRespuesta] of [
+      [500, true],
+      [400, false],
+      [404, false],
+      [409, false],
+      [422, false],
+    ] as const) {
+      responde({ error: { codigo: 'ERROR_INTERNO', mensaje: E09 } }, status);
+      expect(await crear(), String(status)).toMatchObject({ message: E09, sinRespuesta });
+    }
+  });
+
   it.each([
     ['sin red', () => HttpResponse.error()],
     ['cuerpo vacío', () => new HttpResponse(null, { status: 503 })],

@@ -1022,3 +1022,121 @@ describe('Salir de la cuenta mientras se guarda (T-82)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('Un 500 puede haberse guardado (E2.3 §5)', () => {
+  const fallo500 = () => rechazo(500, 'ERROR_INTERNO', E09);
+  /** La próxima corrección responde 500; `guarda` dice si llegó a guardarse. */
+  const responde500 = (guarda: boolean) => {
+    const resolver = async ({ request }: { request: Request }) => {
+      const cuerpo = (await request.json()) as { motivo: string };
+      enviados.push(cuerpo);
+      if (guarda) alGuardar();
+      return fallo500();
+    };
+    servidor.use(
+      http.patch('*/api/movimientos/:id', resolver, { once: true }),
+      http.post('*/api/movimientos/:id/anulacion', resolver, { once: true }),
+    );
+  };
+  let alGuardar: () => void;
+  const quieta = (consultas: QueryClient) =>
+    waitFor(() => expect(consultas.isMutating() + consultas.isFetching()).toBe(0));
+
+  const CASOS = [
+    {
+      que: 'editar',
+      guardarlo: () => enOtroEquipo(4, { monto: 500 }),
+      preparar: async () => {
+        await pulsar(EDITAR);
+        await cambiar('Monto', '5');
+      },
+      enviarlo: () => userEvent.click(guardarCambios()),
+      seVe: () => within(tarjeta('Pan')).getByText('S/ 5.00'),
+      escrito: () => expect(enVentana('Monto').value).toBe('5'),
+    },
+    {
+      que: 'anular',
+      guardarlo: () => enOtroEquipo(4, { anulado }),
+      preparar: async () => {
+        await pulsar(EDITAR.replace('Editar', 'Anular'));
+        await userEvent.type(enVentana('Motivo'), 'se repitió');
+      },
+      enviarlo: () => userEvent.click(ventana().getByRole('button', { name: 'Anular fiado' })),
+      seVe: () => screen.getByRole('link', { name: 'Anulados (1)' }),
+      escrito: () => expect(enVentana('Motivo').value).toBe('se repitió'),
+    },
+  ];
+
+  it.each(CASOS)('$que: si sí se guardó, se cierra como éxito', async (caso) => {
+    await abrir();
+    await caso.preparar();
+    alGuardar = caso.guardarlo;
+    responde500(true);
+    await caso.enviarlo();
+    await cerrada();
+    caso.seVe();
+    expect(enviados).toHaveLength(1);
+  });
+
+  it.each(CASOS)(
+    '$que: si no se guardó, sale el error con lo escrito, y al repetir se envía una vez más',
+    async (caso) => {
+      await abrir();
+      await caso.preparar();
+      responde500(false);
+      await caso.enviarlo();
+      await screen.findByText(E09);
+      caso.escrito();
+      await caso.enviarlo();
+      await cerrada();
+      caso.seVe();
+      expect(enviados).toHaveLength(2);
+    },
+  );
+
+  it.each(CASOS)('$que: si tampoco se puede mirar, al repetir primero mira', async (caso) => {
+    await abrir();
+    await caso.preparar();
+    alGuardar = caso.guardarlo;
+    responde500(true);
+    sinRecarga();
+    await caso.enviarlo();
+    await screen.findByText(E09);
+    conRecarga();
+    await caso.enviarlo();
+    await cerrada();
+    caso.seVe();
+    expect(enviados).toHaveLength(1);
+  });
+
+  it.each(CASOS)(
+    '$que: si se guarda después de mirar, una recarga cierra la ventana',
+    async (caso) => {
+      const consultas = await abrir();
+      await caso.preparar();
+      responde500(false);
+      await caso.enviarlo();
+      await screen.findByText(E09);
+      await quieta(consultas);
+      caso.guardarlo();
+      await recargar(consultas);
+      await cerrada();
+      caso.seVe();
+      expect(enviados).toHaveLength(1);
+    },
+  );
+
+  it.each(CASOS)('$que: si se guarda después de mirar, al repetir no se envía', async (caso) => {
+    const consultas = await abrir();
+    await caso.preparar();
+    responde500(false);
+    await caso.enviarlo();
+    await screen.findByText(E09);
+    await quieta(consultas);
+    caso.guardarlo();
+    await caso.enviarlo();
+    await cerrada();
+    caso.seVe();
+    expect(enviados).toHaveLength(1);
+  });
+});
