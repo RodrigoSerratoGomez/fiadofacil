@@ -4,3 +4,4 @@ coverage/
 .env
 *.log
 api/src/generado/
+test-results/

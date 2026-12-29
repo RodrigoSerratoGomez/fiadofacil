@@ -12,6 +12,8 @@ services:
       - datos:/var/lib/postgresql
     healthcheck:
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'fiadofacil', '-d', 'fiadofacil']
+      start_period: 120s
+      start_interval: 2s
       interval: 2s
       timeout: 3s
       retries: 30
