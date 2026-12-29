@@ -11,6 +11,7 @@ const servidor = setupServer(
     HttpResponse.json({ items: [], pagina: 1, porPagina: 10, total: 0, totalSinFiltro: 0 }),
   ),
   http.get('*/api/resumen', () => HttpResponse.json({ totalClientes: 0, clientesQueDeben: 0 })),
+  http.get('*/api/fiados', () => HttpResponse.json({ items: [], total: 0 })),
 );
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => servidor.close());

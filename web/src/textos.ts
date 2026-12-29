@@ -16,6 +16,28 @@ export const TEXTOS = {
     boton: (opcion: string) => `Tema: ${opcion}`,
     ayuda: 'Sistema usa el modo de tu equipo',
   },
+  // T-10 a T-13 y T-71
+  inicio: {
+    resumen: {
+      porCobrar: 'Por cobrar',
+      clientesQueDeben: 'Clientes que deben',
+      deTotal: (n: number, total: number) => `${n} de ${total}`,
+      fiadosSinPagar: 'Fiados sin pagar del todo',
+      cuentasPorCerrar: 'Cuentas por cerrar',
+      errorDeCarga: 'No pudimos cargar el resumen',
+    },
+    accesos: { clientes: 'Mis clientes', fiados: 'Mis fiados' },
+    porCobrar: {
+      titulo: 'Por cobrar, lo último anotado',
+      verMas: 'Ver más',
+      pendiente: 'Pendiente',
+      /** E2.3 §3 */
+      parcial: (pagado: string, monto: string) => `Parcial: pagado ${pagado} de ${monto}`,
+      nadaPorCobrar: 'No hay fiados por cobrar. ¡Todo al día!',
+      sinClientes: 'Empieza registrando a tu primer cliente',
+      errorDeCarga: 'No pudimos cargar tus fiados',
+    },
+  },
   // T-05, T-20 a T-24, T-71 y T-75 a T-77
   clientes: {
     contexto: (total: number, conDeuda: number) =>

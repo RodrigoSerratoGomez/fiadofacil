@@ -215,14 +215,39 @@ describe('A-07 · Mis fiados: órdenes y páginas', () => {
     expect(items.map((f) => f.cliente.nombre)).toEqual(['Falta Más', 'Monto Mayor']);
   });
 
-  it('A-07: con el mismo cliente y la misma fecha, desempata el id', async () => {
-    await limpiarBase(base);
-    await guardar(
-      'Pepe',
-      [1, 2, 3].map(() => fiado(1000, dia(1))),
-    );
-    expect((await listar()).items.map((f) => f.id)).toEqual([1, 2, 3]);
-  });
+  it.each(['pagados', 'anulados'])(
+    'A-07: «mayor por cobrar» en %s queda por nombre: a ninguno le falta nada',
+    async (estado) => {
+      await limpiarBase(base);
+      // El id, el monto y las fechas dan otros órdenes
+      const cerrado = (monto: number, numero: number) =>
+        estado === 'pagados'
+          ? [fiado(monto, dia(numero)), pago(monto, dia(numero))]
+          : [fiado(monto, dia(numero), anulado(dia(numero)))];
+      await guardar('Úrsula', cerrado(2000, 3));
+      await guardar('Álvaro', cerrado(1000, 1));
+      await guardar('Marta', cerrado(3000, 2));
+      const { items } = await listar({ estado, orden: 'mayor-falta' });
+      expect(items.map((f) => f.cliente.nombre)).toEqual(['Álvaro', 'Marta', 'Úrsula']);
+    },
+  );
+
+  it.each(['recientes', 'mayor-falta'])(
+    'A-07: orden %s, con el mismo nombre y todo igual, desempata el id',
+    async (orden) => {
+      await limpiarBase(base);
+      // Dos tocayos con los id intercalados y al revés. Con pocas filas, PostgreSQL las da por id sin
+      // que se lo pidan; con 30, la prueba falla si el id no está en el ORDER BY
+      const ids = Array.from({ length: 30 }, (_, i) => 30 - i);
+      for (const resto of [0, 1])
+        await guardar(
+          'Tocayo',
+          ids.filter((id) => id % 2 === resto).map((id) => fiado(1000, dia(1), { id })),
+        );
+      const paginas = await Promise.all([1, 2, 3].map((pagina) => listar({ orden, pagina })));
+      expect(paginas.flatMap((p) => p.items.map((f) => f.id))).toEqual(ids.toReversed());
+    },
+  );
 
   it('A-07: el Inicio pide 6', async () => {
     expect(await listar({ porPagina: 6 })).toMatchObject({ porPagina: 6, total: 25 });
