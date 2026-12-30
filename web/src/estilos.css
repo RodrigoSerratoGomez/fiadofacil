@@ -141,6 +141,11 @@
     html {
       scroll-padding-block: 4.5rem 5rem;
     }
+
+    /* La barra de arriba ya se ve: al llegar a ella con Tab, la página no se mueve */
+    header :focus-visible {
+      scroll-margin-top: -50dvh;
+    }
   }
 
   /* Con una ventana abierta, la página de atrás no se desplaza */

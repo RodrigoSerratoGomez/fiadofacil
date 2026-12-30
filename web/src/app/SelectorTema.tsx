@@ -13,10 +13,16 @@ const { grupo, opciones, boton, ayuda } = TEXTOS.tema;
 /** Celular: un botón en la barra superior que abre un menú nativo (`popover`). */
 export function BotonTema({ tema, elegirTema }: Props) {
   const menu = useRef<HTMLDivElement>(null);
-  const cerrar = () => menu.current?.hidePopover();
+  const abridor = useRef<HTMLButtonElement>(null);
+  const cerrar = () => {
+    menu.current?.hidePopover();
+    // Al pulsar el texto de una opción, el navegador no devuelve el foco (N-7). Sin mover la página
+    abridor.current?.focus({ preventScroll: true });
+  };
   return (
     <>
       <button
+        ref={abridor}
         type="button"
         popoverTarget="menu-tema"
         aria-label={boton(opciones[tema])}
@@ -38,7 +44,7 @@ export function BotonTema({ tema, elegirTema }: Props) {
         className="fixed inset-auto top-15.5 right-2 w-57.5 rounded-[14px] border border-borde bg-superficie p-2.5 text-tinta shadow-lg dark:bg-superficie-2"
       >
         <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 px-1.5 text-base font-bold text-secundario">{grupo}</legend>
+          <legend className="mb-1 px-1.5 text-[13px] font-bold text-secundario">{grupo}</legend>
           {TEMAS.map((opcion) => (
             <label
               key={opcion}
@@ -58,7 +64,7 @@ export function BotonTema({ tema, elegirTema }: Props) {
               {opciones[opcion]}
             </label>
           ))}
-          <p className="px-2.5 pt-1 text-base text-secundario">{ayuda}</p>
+          <p className="px-2.5 pt-1 text-[13px] text-secundario">{ayuda}</p>
         </fieldset>
       </div>
     </>
@@ -69,7 +75,7 @@ export function BotonTema({ tema, elegirTema }: Props) {
 export function SelectorTema({ tema, elegirTema }: Props) {
   return (
     <fieldset className="flex flex-col py-3 text-menu-tinta">
-      <legend className="mb-1.5 text-base font-semibold">{grupo}</legend>
+      <legend className="mb-1.5 text-[13px] font-semibold">{grupo}</legend>
       <div className="grid grid-cols-3 rounded-[10px] bg-menu-control p-[3px]">
         {TEMAS.map((opcion) => (
           <label
@@ -87,7 +93,7 @@ export function SelectorTema({ tema, elegirTema }: Props) {
           </label>
         ))}
       </div>
-      <p className="mt-1.5 text-base">{ayuda}</p>
+      <p className="mt-1.5 text-[13px]">{ayuda}</p>
     </fieldset>
   );
 }

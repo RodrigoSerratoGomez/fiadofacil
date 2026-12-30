@@ -78,12 +78,16 @@ describe('Menú de tema', () => {
     expect(enter.defaultPrevented).toBe(true);
   });
 
-  it('con un clic o un toque, elige y se cierra', () => {
+  it('con un clic o un toque en el texto, elige, se cierra y el foco vuelve al botón', () => {
     abrirPagina();
     render(<Menu />);
+    const enfocar = vi.spyOn(screen.getByRole('button'), 'focus');
     fireEvent.click(screen.getByText('Oscuro'), { detail: 1 });
     expect(temaDeLaPagina()).toBe('oscuro');
     expect(ocultar).toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tema: Oscuro' }));
+    // La barra es fija: sin esto, la página salta en el celular
+    expect(enfocar).toHaveBeenCalledWith({ preventScroll: true });
   });
 });
 

@@ -22,7 +22,7 @@ export function Segmentado<Valor extends string>({
   return (
     <fieldset>
       <legend className="mb-1 font-semibold">{etiqueta}</legend>
-      <div className="grid auto-cols-fr grid-flow-col rounded-[10px] bg-superficie-2 p-[3px]">
+      <div className="grid auto-cols-fr grid-flow-col rounded-[10px] bg-superficie-2 p-0.5">
         {lista(opciones).map(([opcion, texto]) => (
           <label
             key={opcion}

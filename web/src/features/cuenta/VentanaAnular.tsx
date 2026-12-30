@@ -47,9 +47,9 @@ export function VentanaAnular({ cliente, movimiento, alCerrar }: PropsVentana) {
             {formatearSoles(monto)}
           </span>
         </p>
-        <p className="text-secundario">{formatearFechaHora(fechaCompra)}</p>
+        <p className="text-sm text-secundario">{formatearFechaHora(fechaCompra)}</p>
       </div>
-      <p className="text-secundario">{T.explicacion[tipo]}</p>
+      <p className="text-sm text-secundario">{T.explicacion[tipo]}</p>
       <form noValidate onSubmit={(evento) => void enviar(evento)} className="flex flex-col gap-3.5">
         <Campo
           etiqueta={T.motivo}
