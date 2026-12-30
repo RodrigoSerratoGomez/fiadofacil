@@ -100,10 +100,10 @@ const pagar = async (monto: string) => {
 };
 
 const SIN_PAGO = [
-  'Hola Pepe Pérez',
-  'Tu cuenta: S/ 50.00',
-  '• 15/12 Arroz: faltan S/ 10.00',
-  '• 15/12 Balón de gas: faltan S/ 40.00',
+  'Hola Pepe Pérez, tu cuenta es de S/ 50.00',
+  '• 15/12 Arroz, valor S/ 10.00',
+  '• 15/12 Balón de gas, valor S/ 40.00',
+  'Falta por pagar S/ 50.00',
   '¡Gracias!',
 ].join('\n');
 
@@ -112,9 +112,11 @@ describe('Cobrar por WhatsApp (RN-28)', () => {
     guardados = [mov(1, 'fiado', 2000, 'Piña & maní #2 + 50% más')];
     await abrir();
     expect(mensaje()).toBe(
-      'Hola Pepe Pérez\nTu cuenta: S/ 20.00\n• 15/12 Piña & maní #2 + 50% más: faltan S/ 20.00\n¡Gracias!',
+      'Hola Pepe Pérez, tu cuenta es de S/ 20.00\n• 15/12 Piña & maní #2 + 50% más, valor S/ 20.00\nFalta por pagar S/ 20.00\n¡Gracias!',
     );
-    expect(direccion()).toMatch(/^https:\/\/wa\.me\/51987654321\?text=Hola%20Pepe%20P%C3%A9rez%0A/);
+    expect(direccion()).toMatch(
+      /^https:\/\/wa\.me\/51987654321\?text=Hola%20Pepe%20P%C3%A9rez%2C%20/,
+    );
     // Un «&», un «#» o un «+» sueltos cortarían o cambiarían el mensaje
     expect(direccion().split('?text=')[1]).not.toMatch(/[&#+\s]/);
     for (const codigo of ['%0A', '%26', '%232', '%2B', '50%25'])
@@ -142,10 +144,10 @@ describe('Cobrar por WhatsApp (RN-28)', () => {
     await waitFor(() =>
       expect(mensaje()).toBe(
         [
-          'Hola Pepe Pérez',
-          'Tu cuenta: S/ 20.00',
-          '• 15/12 Balón de gas: faltan S/ 20.00',
-          'Último pago: S/ 30.00 por Yape el 15/12',
+          'Hola Pepe Pérez, tu cuenta es de S/ 20.00',
+          '• 15/12 Balón de gas, valor S/ 40.00, pagaste S/ 20.00',
+          '• Último pago: S/ 30.00 por Yape el 15/12',
+          'Falta por pagar S/ 20.00',
           '¡Gracias!',
         ].join('\n'),
       ),

@@ -30,7 +30,9 @@ export interface DatosMensaje {
     id: number;
     estado: string | null;
     descripcion: string;
-    falta: number;
+    monto: number;
+    /** Lo ya pagado de este fiado. */
+    cubierto: number;
     fechaCompra: Date | string;
   }[];
   ultimoPago: { monto: number; medio: Medio | null; fechaCompra: Date | string } | null;
@@ -46,16 +48,19 @@ export function armarMensajeWhatsApp({
   const porCobrar = movimientos
     .filter((m) => m.estado === 'pendiente' || m.estado === 'parcial')
     .toSorted((a, b) => a.id - b.id);
-  const lineas = [`Hola ${nombre}`, `Tu cuenta: ${formatearSoles(saldo)}`];
-  for (const { fechaCompra, descripcion, falta } of porCobrar.slice(0, MAXIMO_FIADOS))
-    lineas.push(`• ${dia(fechaCompra)} ${descripcion}: faltan ${formatearSoles(falta)}`);
+  const lineas = [`Hola ${nombre}, tu cuenta es de ${formatearSoles(saldo)}`];
+  for (const { fechaCompra, descripcion, monto, cubierto } of porCobrar.slice(0, MAXIMO_FIADOS)) {
+    // Solo el que está a medias: así la suma cuadra con el saldo
+    const pagado = cubierto > 0 ? `, pagaste ${formatearSoles(cubierto)}` : '';
+    lineas.push(`• ${dia(fechaCompra)} ${descripcion}, valor ${formatearSoles(monto)}${pagado}`);
+  }
   if (porCobrar.length > MAXIMO_FIADOS) lineas.push(`y ${porCobrar.length - MAXIMO_FIADOS} más`);
   if (ultimoPago) {
     const medio = TEXTO_MEDIO[ultimoPago.medio ?? 'otro'];
     lineas.push(
-      `Último pago: ${formatearSoles(ultimoPago.monto)}${medio} el ${dia(ultimoPago.fechaCompra)}`,
+      `• Último pago: ${formatearSoles(ultimoPago.monto)}${medio} el ${dia(ultimoPago.fechaCompra)}`,
     );
   }
-  lineas.push('¡Gracias!');
+  lineas.push(`Falta por pagar ${formatearSoles(saldo)}`, '¡Gracias!');
   return lineas.join('\n');
 }
