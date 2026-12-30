@@ -1,6 +1,12 @@
 import { cambioCliente, ERRORES, filtrosClientes, nuevoCliente } from '@fiadofacil/shared';
 import { Router } from 'express';
-import { crearCliente, editarCliente, listarClientes, verCuenta } from '../casos/clientes';
+import {
+  crearCliente,
+  editarCliente,
+  listarClientes,
+  verCuenta,
+  verCuentaAlTerminar,
+} from '../casos/clientes';
 import type { PrismaClient } from '../generado/prisma/client';
 import { leerId, validar } from './validar';
 
@@ -19,7 +25,8 @@ export function clientes(db: PrismaClient): Router {
   });
 
   rutas.get('/:id', async (req, res) => {
-    res.json(await verCuenta(db, idDe(req.params.id)));
+    const ver = req.query.esperar === '1' ? verCuentaAlTerminar : verCuenta;
+    res.json(await ver(db, idDe(req.params.id)));
   });
 
   rutas.patch('/:id', async (req, res) => {

@@ -1750,6 +1750,154 @@ describe('Sin respuesta del servidor (E2.3 §5)', () => {
       expect(guardados).toHaveLength(3);
     });
 
+    describe('mira la cuenta cuando termina lo que se está guardando', () => {
+      /** Lo que hace el API con `?esperar=1`; sin él, la cuenta responde como está. */
+      const alEsperar = (responder: () => Response | undefined) =>
+        servidor.use(
+          http.get('*/api/clientes/7', ({ request }) =>
+            new URL(request.url).searchParams.get('esperar') === '1' ? responder() : undefined,
+          ),
+        );
+      const CASOS = [
+        {
+          que: 'pago',
+          enviarlo: async () => {
+            await abrirEnPago(donPepe);
+            seCorta(false, fallo500);
+            await pagar('20');
+          },
+          exito: 'Pago registrado: S/ 20.00',
+          error: FALLO,
+          monto: '20',
+        },
+        {
+          que: 'fiado',
+          enviarlo: async () => {
+            guardados = donPepe;
+            abrir();
+            await escribir('5', 'pan');
+            seCorta(false, fallo500);
+            await enviar();
+          },
+          exito: 'Fiado anotado: S/ 5.00',
+          error: E09,
+          monto: '5',
+        },
+      ];
+
+      it.each(CASOS)('$que: tras el 500, no sale el error', async ({ enviarlo, exito }) => {
+        alEsperar(() => void seGuardaTarde());
+        await enviarlo();
+        await screen.findByText(exito);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(enviados).toHaveLength(1);
+        expect(guardados).toHaveLength(donPepe.length + 1);
+      });
+
+      it.each(CASOS)(
+        '$que: antes de cada «Reintentar»; si no se puede mirar, no envía y conserva lo escrito',
+        async ({ enviarlo, exito, error, monto }) => {
+          let miradas = 0;
+          alEsperar(() => {
+            miradas++;
+            return fallo500();
+          });
+          await enviarlo();
+          for (const veces of [1, 2]) {
+            await screen.findByText(error);
+            expect(miradas).toBe(veces);
+            expect((await campo('Monto')).value).toBe(monto);
+            await reintentar();
+            await waitFor(() => expect(miradas).toBe(veces + 1));
+          }
+          await screen.findByText(error);
+          expect(enviados).toHaveLength(1);
+
+          alEsperar(() => void seGuardaTarde());
+          await reintentar();
+          await screen.findByText(exito);
+          expect(enviados).toHaveLength(1);
+          expect(guardados).toHaveLength(donPepe.length + 1);
+        },
+      );
+
+      it('si no hay nada en duda, la cuenta se pide como siempre', async () => {
+        const esperar = vi.fn(() => undefined);
+        alEsperar(esperar);
+        const consultas = await abrirEnPago(donPepe);
+        await pagar('20');
+        await screen.findByText('Pago registrado: S/ 20.00');
+        await quieta(consultas);
+        expect(esperar).not.toHaveBeenCalled();
+      });
+    });
+
+    it('si el primero termina de guardarse y el segundo recibe 409, sale T-80 y no el rechazo', async () => {
+      const mensaje = 'El pago no puede ser mayor que la deuda (S/ 0.00)';
+      await abrirEnPago([mov(1, 'fiado', 2000, 'Arroz')]);
+      seCorta(false, fallo500);
+      await pagar('20');
+      await screen.findByText(FALLO);
+      seCorta(false, () => {
+        // El segundo esperó a que terminara el primero
+        seGuardaTarde();
+        return HttpResponse.json(
+          { error: { codigo: 'PAGO_MAYOR_DEUDA', mensaje } },
+          { status: 409 },
+        );
+      });
+      await reintentar();
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(screen.queryByText(mensaje)).toBeNull();
+      expect((await campo('Monto')).value).toBe('');
+      expect(screen.getByText('Al día')).toBeTruthy();
+      expect(guardados).toHaveLength(2);
+    });
+
+    it('si el segundo recibe 409 y el primero no se guardó, sale el rechazo', async () => {
+      const mensaje = 'El pago no puede ser mayor que la deuda (S/ 10.00)';
+      await abrirEnPago(donPepe);
+      seCorta(false, fallo500);
+      await pagar('20');
+      await screen.findByText(FALLO);
+      seCorta(false, () =>
+        HttpResponse.json({ error: { codigo: 'PAGO_MAYOR_DEUDA', mensaje } }, { status: 409 }),
+      );
+      await reintentar();
+      await screen.findByText(mensaje);
+      expect((await campo('Monto')).value).toBe('20');
+      expect(guardados).toHaveLength(donPepe.length);
+    });
+
+    it('dos fallos seguidos con cambio de minuto: descubre el primero y no lo duplica', async () => {
+      const consultas = await abrirEnPago(donPepe);
+      seCorta(false, fallo500);
+      await pagar('20');
+      await screen.findByText(FALLO);
+      const primero = enviados[0];
+      const antes = fecha().value;
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(fecha().value).not.toBe(antes));
+
+      // Con el botón del formulario: «Reintentar» repite la fecha de antes
+      seCorta(false, fallo500);
+      await enviar('Registrar pago');
+      await userEvent.click(await screen.findByRole('button', { name: 'Sí, registrar pago' }));
+      await waitFor(() => expect(enviados).toHaveLength(2));
+      await screen.findByText(FALLO);
+      await quieta(consultas);
+      expect(enviados[1]?.fechaCompra).not.toBe(primero?.fechaCompra);
+
+      enviados.push(primero ?? {});
+      seGuardaTarde();
+      enviados.pop();
+      await reintentar();
+      await screen.findByText('Pago registrado: S/ 20.00');
+      expect(enviados).toHaveLength(2);
+      expect(guardados).toHaveLength(donPepe.length + 1);
+    });
+
     it('un 409 no se guardó: no hay nada que reintentar', async () => {
       await abrirEnPago(donPepe);
       const mensaje = 'El pago no puede ser mayor que la deuda (S/ 10.00)';

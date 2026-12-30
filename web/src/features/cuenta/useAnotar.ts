@@ -55,6 +55,8 @@ export function provisional(datos: Datos): MovimientoAnotado {
 /** Un envío que no tuvo respuesta: el servidor pudo haberlo guardado. */
 interface Envio {
   datos: Datos;
+  /** Otros intentos de lo mismo, también sin respuesta: la fecha pudo avanzar con el reloj. */
+  intentos: Datos[];
   /** Los movimientos que ya estaban antes de enviarlo: uno igual no cuenta. */
   conocidos: ReadonlySet<number>;
   /** Ya se dijo que falló. */
@@ -77,8 +79,9 @@ function pendientesDe(consultas: QueryClient, clienteId: number) {
   return pendientes;
 }
 
-function encontrar({ datos, conocidos }: Envio, { movimientos }: CuentaCliente) {
+function encontrar({ datos, intentos, conocidos }: Envio, { movimientos }: CuentaCliente) {
   const buscado = provisional(datos);
+  const fechas = [datos, ...intentos].map((d) => Date.parse(provisional(d).fechaCompra));
   return movimientos.find(
     (m) =>
       !conocidos.has(m.id) &&
@@ -86,7 +89,7 @@ function encontrar({ datos, conocidos }: Envio, { movimientos }: CuentaCliente) 
       m.monto === buscado.monto &&
       m.descripcion === buscado.descripcion &&
       m.medio === buscado.medio &&
-      Date.parse(m.fechaCompra) === Date.parse(buscado.fechaCompra),
+      fechas.includes(Date.parse(m.fechaCompra)),
   );
 }
 
@@ -172,8 +175,9 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
     const conocidos = new Set(
       consultas.getQueryData<CuentaCliente>(queryKey)?.movimientos.map(({ id }) => id),
     );
-    if (pendientes.sinRespuesta) {
-      const cuenta = await api.cuenta(clienteId).catch(() => {
+    const enDuda = pendientes.sinRespuesta;
+    if (enDuda) {
+      const cuenta = await api.cuentaAlTerminar(clienteId).catch(() => {
         throw ErrorApi.sinRespuesta();
       });
       const anterior = resolver(cuenta);
@@ -189,15 +193,20 @@ export function useAnotar({ id: clienteId, nombre }: Pick<Cliente, 'id' | 'nombr
       const { movimiento } = await api.registrarMovimiento(clienteId, cuerpoDe(datos));
       return { movimiento, datos };
     } catch (error) {
-      if (!(error instanceof ErrorApi && error.sinRespuesta)) throw error;
+      const seRechazo = !(error instanceof ErrorApi && error.sinRespuesta);
+      // Si ya había uno en duda, pudo terminar de guardarse justo antes de este
+      if (seRechazo && !enDuda) throw error;
       // Se recuerda aunque ahora no esté: el servidor podría terminar de guardarlo después
-      const envio: Envio = { datos, conocidos, conError: false };
+      const intentos =
+        enDuda && esLoMismo(enDuda.datos, datos) ? [enDuda.datos, ...enDuda.intentos] : [];
+      const envio = seRechazo && enDuda ? enDuda : { datos, intentos, conocidos, conError: false };
       pendientes.sinRespuesta = envio;
-      const cuenta = await api.cuenta(clienteId).catch(() => null);
+      const cuenta = await api.cuentaAlTerminar(clienteId).catch(() => null);
       if (cuenta) consultas.setQueryData(queryKey, cuenta);
       const anotado = cuenta && resolver(cuenta);
       if (anotado) return anotado;
       envio.conError = true;
+      if (seRechazo && cuenta) pendientes.sinRespuesta = null;
       throw error;
     }
   };

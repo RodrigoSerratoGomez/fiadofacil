@@ -1139,4 +1139,52 @@ describe('Un 500 puede haberse guardado (E2.3 §5)', () => {
     caso.seVe();
     expect(enviados).toHaveLength(1);
   });
+
+  /** Lo que hace el API con `?esperar=1`; sin él, la cuenta responde como está. */
+  const alEsperar = (responder: () => Response | undefined) =>
+    servidor.use(
+      http.get('*/api/clientes/7', ({ request }) =>
+        new URL(request.url).searchParams.get('esperar') === '1' ? responder() : undefined,
+      ),
+    );
+
+  it.each(CASOS)('$que: mira cuando termina de guardarse, y no sale el error', async (caso) => {
+    await abrir();
+    await caso.preparar();
+    responde500(false);
+    alEsperar(() => void caso.guardarlo());
+    await caso.enviarlo();
+    await cerrada();
+    caso.seVe();
+    expect(screen.queryByText(E09)).toBeNull();
+    expect(enviados).toHaveLength(1);
+  });
+
+  it.each(CASOS)(
+    '$que: al repetir también; si no se puede mirar, no envía y conserva lo escrito',
+    async (caso) => {
+      await abrir();
+      await caso.preparar();
+      responde500(false);
+      let miradas = 0;
+      alEsperar(() => {
+        miradas++;
+        return fallo500();
+      });
+      await caso.enviarlo();
+      await screen.findByText(E09);
+      expect(miradas).toBe(1);
+      await caso.enviarlo();
+      await waitFor(() => expect(miradas).toBe(2));
+      await screen.findByText(E09);
+      caso.escrito();
+      expect(enviados).toHaveLength(1);
+
+      alEsperar(() => void caso.guardarlo());
+      await caso.enviarlo();
+      await cerrada();
+      caso.seVe();
+      expect(enviados).toHaveLength(1);
+    },
+  );
 });

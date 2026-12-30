@@ -69,7 +69,7 @@ export function useCorregir<Datos, Nombre extends string>({
   }, []);
 
   const mirar = async () => {
-    const cuenta = await api.cuenta(cliente.id).catch(() => null);
+    const cuenta = await api.cuentaAlTerminar(cliente.id).catch(() => null);
     return cuenta?.movimientos.find((m) => m.id === id);
   };
 

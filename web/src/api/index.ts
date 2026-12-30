@@ -50,6 +50,10 @@ export const api = {
   cuenta: (id: number, signal?: AbortSignal) =>
     pedir<CuentaCliente>('GET', `/clientes/${id}`, { signal }),
 
+  /** R-06 cuando termine lo que se esté guardando en la cuenta: dice si quedó un envío en duda (E2.3 §5). */
+  cuentaAlTerminar: (id: number) =>
+    pedir<CuentaCliente>('GET', `/clientes/${id}`, { query: { esperar: 1 } }),
+
   /** R-07 */
   registrarMovimiento: (
     clienteId: number,

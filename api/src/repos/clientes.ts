@@ -31,6 +31,15 @@ export async function bloquear(tx: Db, id: number): Promise<boolean> {
   return filas.length > 0;
 }
 
+/**
+ * Espera a que termine quien tenga la cuenta con `bloquear`, también si está en el COMMIT.
+ * Lo que se lea después, en otra consulta, ya trae lo que guardó. `false` si no existe.
+ */
+export async function esperarCuenta(tx: Db, id: number): Promise<boolean> {
+  const filas = await tx.$queryRaw<unknown[]>`SELECT id FROM cliente WHERE id = ${id} FOR SHARE`;
+  return filas.length > 0;
+}
+
 export const buscarPorCelular = (db: Db, celular: string): Promise<Cliente | null> =>
   db.cliente.findUnique({ where: { celular }, select: CLIENTE });
 

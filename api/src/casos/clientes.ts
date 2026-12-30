@@ -8,7 +8,8 @@ import {
   type NuevoCliente,
 } from '@fiadofacil/shared';
 import { cambioVacio, ErrorApi } from '../error';
-import type { PrismaClient } from '../generado/prisma/client';
+import type { Prisma, PrismaClient } from '../generado/prisma/client';
+import { transaccion } from '../repos/base';
 import * as repo from '../repos/clientes';
 import { movimientosDe } from '../repos/movimientos';
 
@@ -67,8 +68,18 @@ export async function editarCliente(db: PrismaClient, id: number, datos: CambioC
 }
 
 /** R-06: el saldo y los estados se calculan, nunca se guardan (ADR-04). */
-export async function verCuenta(db: PrismaClient, id: number) {
+export async function verCuenta(db: Prisma.TransactionClient, id: number) {
   const cliente = await repo.buscarPorId(db, id);
   if (!cliente) throw noExiste();
   return { cliente, ...calcularCuenta(await movimientosDe(db, id)) };
 }
+
+/**
+ * R-06 con `?esperar=1`: si se está guardando algo en la cuenta, responde cuando termina. Tras un 500 o
+ * sin respuesta, dice de verdad si lo enviado quedó. Espera lo que cualquier consulta; si no alcanza, 500.
+ */
+export const verCuentaAlTerminar = (db: PrismaClient, id: number) =>
+  transaccion(db, async (tx) => {
+    if (!(await repo.esperarCuenta(tx, id))) throw noExiste();
+    return verCuenta(tx, id);
+  });

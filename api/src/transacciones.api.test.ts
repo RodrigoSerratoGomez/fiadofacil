@@ -206,3 +206,93 @@ describe('Los 5 s de Prisma vencen con la escritura en curso', () => {
     expect(await guardados()).toEqual([{ id, monto: 1000, anulado: false, cambios: 0 }]);
   }, 20_000);
 });
+
+describe('R-06 con `?esperar=1`', () => {
+  const ver = (query = '') => api.get(`/api/clientes/${pepe}${query}`);
+  /** Las conexiones que ya están en el COMMIT lento. */
+  const enCommit = async () =>
+    (
+      await aparte.query(
+        "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND query = 'COMMIT' AND state = 'active'",
+      )
+    ).rowCount;
+  /** Empieza a anotar y vuelve cuando ya está en el COMMIT, que tarda `segundos`. */
+  const empezarAAnotar = async (segundos: number) => {
+    await demorarCommit(segundos);
+    const respuesta = cronometrar(registrar());
+    await vi.waitFor(async () => expect(await enCommit()).toBe(1), { timeout: 3000 });
+    return { respuesta };
+  };
+  /** Bloquea la cuenta por fuera, como quien anota. */
+  const bloquearla = async () => {
+    const otra = await aparte.connect();
+    await otra.query('BEGIN');
+    await otra.query('SELECT id FROM cliente WHERE id = $1 FOR UPDATE', [pepe]);
+    return async () => {
+      await otra.query('ROLLBACK');
+      otra.release();
+    };
+  };
+
+  it('responde cuando termina el COMMIT en curso, ya con el movimiento; sin él, enseguida y como hoy', async () => {
+    const anotando = await empezarAAnotar(3);
+    const esperando = cronometrar(ver('?esperar=1'));
+    const hoy = await cronometrar(ver());
+    expect(hoy).toMatchObject({ status: 200, body: { movimientos: [] } });
+    expect(hoy.ms).toBeLessThan(1000);
+
+    const { status, body, ms } = await esperando;
+    expect(status).toBe(200);
+    expect(ms).toBeGreaterThan(1500);
+    expect(body).toMatchObject({ cuenta: { saldo: 1000 }, movimientos: [{ id: 1, monto: 1000 }] });
+    expect((await anotando.respuesta).status).toBe(201);
+  }, 20_000);
+
+  it('también ve lo que se guarda después de que el API respondió 500', async () => {
+    const anotando = await empezarAAnotar(12);
+    expect((await anotando.respuesta).status).toBe(500);
+    expect((await ver().expect(200)).body.movimientos).toEqual([]);
+    expect((await ver('?esperar=1').expect(200)).body.movimientos).toHaveLength(1);
+  }, 30_000);
+
+  it('si la espera pasa de 5 s: 500, y la conexión vuelve sana', async () => {
+    const soltar = await bloquearla();
+    try {
+      const { status, body, ms } = await cronometrar(ver('?esperar=1'));
+      expect({ status, body }).toEqual({ status: 500, body: E09 });
+      expect(ms).toBeGreaterThan(4500);
+      expect(ms).toBeLessThan(6500);
+    } finally {
+      await soltar();
+    }
+    await vi.waitFor(() => expect(ocupadas()).toBe(0));
+    await ver('?esperar=1').expect(200);
+  }, 20_000);
+
+  it.each(['', '?esperar=0', '?esperar=', '?otro=1'])(
+    'con la cuenta bloqueada, «%s» responde enseguida',
+    async (query) => {
+      const soltar = await bloquearla();
+      try {
+        const { status, ms } = await cronometrar(ver(query));
+        expect(status).toBe(200);
+        expect(ms).toBeLessThan(1000);
+      } finally {
+        await soltar();
+      }
+    },
+  );
+
+  it('con la cuenta libre, lo mismo que sin él', async () => {
+    await anotar();
+    const { body } = await ver().expect(200);
+    expect((await ver('?esperar=1').expect(200)).body).toEqual(body);
+  });
+
+  it('un cliente que no existe, o un id que no es un número: 404', async () => {
+    for (const id of ['999999', 'abc']) {
+      const sin = await api.get(`/api/clientes/${id}`).expect(404);
+      expect((await api.get(`/api/clientes/${id}?esperar=1`).expect(404)).body).toEqual(sin.body);
+    }
+  });
+});
