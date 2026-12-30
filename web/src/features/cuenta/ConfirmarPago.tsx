@@ -37,12 +37,12 @@ export function ConfirmarPago({
         {nombre}
       </p>
       <p className="flex items-center justify-between gap-2 rounded-xl bg-fondo px-3.5 py-3">
-        <span className="text-secundario">
+        <span className="text-[13px] text-secundario">
           {T.debe}{' '}
           <span className="block text-xl font-bold text-tinta">{formatearSoles(saldo)}</span>
         </span>{' '}
         <span className="text-xl text-secundario">→</span>{' '}
-        <span className="text-right text-secundario">
+        <span className="text-right text-[13px] text-secundario">
           {T.quedaraEn}{' '}
           <span className="block text-xl font-extrabold text-tinta">
             {formatearSoles(saldo - monto)}

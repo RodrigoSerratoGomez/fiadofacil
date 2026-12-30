@@ -51,7 +51,7 @@ export function Inicio() {
     <>
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-5">
         <div className="flex flex-col">
-          <p className="font-semibold text-secundario">{hoy}</p>
+          <p className="text-sm font-semibold text-secundario lg:text-[15px]">{hoy}</p>
           <Titulo>{TEXTOS.titulos.inicio}</Titulo>
         </div>
         {/* En PC los botones van al lado del título: Tab sigue el orden que se ve (N-7) */}

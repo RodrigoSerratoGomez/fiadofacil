@@ -1,6 +1,6 @@
 import { formatearSoles } from '@fiadofacil/shared';
 import { useIsMutating, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { api, ErrorApi, type CuentaCliente as Datos } from '../../api';
 import { formatearCelular, formatearFecha } from '../../app/formato';
@@ -18,12 +18,18 @@ import { claveAnotar } from './useAnotar';
 const T = TEXTOS.cuenta;
 const ID_MAXIMO = 2 ** 31 - 1;
 
-function Saldo({ cuenta: { saldo, cuentaActual, saldadaEl } }: { cuenta: Datos['cuenta'] }) {
+function Saldo({
+  cuenta: { saldo, cuentaActual, saldadaEl },
+  children,
+}: {
+  cuenta: Datos['cuenta'];
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1 rounded-[14px] border border-borde bg-superficie px-4 py-3.5">
       {saldo > 0 ? (
         <>
-          <p className="text-secundario">
+          <p className="text-[15px] text-secundario">
             {T.debe}{' '}
             <span className="block text-[40px] leading-[1.05] font-extrabold tracking-[-0.02em] text-tinta lg:text-[44px]">
               {formatearSoles(saldo)}
@@ -39,12 +45,13 @@ function Saldo({ cuenta: { saldo, cuentaActual, saldadaEl } }: { cuenta: Datos['
             {T.alDia}
           </p>
           {saldadaEl && (
-            <p className="text-secundario first-letter:uppercase">
+            <p className="text-[15px] text-secundario first-letter:uppercase">
               {T.saldadaEl(formatearFecha(saldadaEl))}
             </p>
           )}
         </>
       )}
+      {children}
     </div>
   );
 }
@@ -119,8 +126,9 @@ function Contenido({ id }: { id: number }) {
       {data ? (
         <div className={DOS_COLUMNAS}>
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-0 lg:-m-2 lg:max-h-dvh lg:overflow-y-auto lg:p-2">
-            <Saldo cuenta={data.cuenta} />
-            <CobrarPorWhatsApp cuenta={data} />
+            <Saldo cuenta={data.cuenta}>
+              <CobrarPorWhatsApp cuenta={data} />
+            </Saldo>
             <FormularioMovimiento cuenta={data} anotando={anotando} alLlegar={estabaEnCache} />
           </div>
           <Movimientos cliente={data.cliente} movimientos={data.movimientos} />

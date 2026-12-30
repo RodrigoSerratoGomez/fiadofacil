@@ -1,6 +1,7 @@
 import { TEXTOS } from '../../textos';
 import { Barra, BarraBoton } from '../../ui/Estados';
 import { Tarjeta } from '../../ui/Tarjeta';
+import { EN_PC } from './TarjetaMovimiento';
 
 export const DOS_COLUMNAS =
   'flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-5';
@@ -43,18 +44,18 @@ export function CargandoCuenta() {
           </div>
           <div className="flex flex-col gap-2">
             {[0, 1, 2].map((i) => (
-              <Tarjeta key={i}>
-                <div className="flex justify-between gap-2 text-[17px]">
-                  <span className="flex-1">
-                    <Barra />
-                  </span>
-                  <span className="w-1/5">
-                    <Barra className="w-full" />
-                  </span>
+              <Tarjeta key={i} className={EN_PC}>
+                <span className="text-[17px]">
+                  <Barra />
+                </span>
+                <span className="w-15 text-[17px] xl:row-span-2 xl:self-center">
+                  <Barra className="w-full" />
+                </span>
+                <div className="col-span-2 flex flex-col gap-2 xl:col-span-1 xl:row-start-2 xl:gap-1.5">
+                  <Barra className="w-1/4" />
+                  <Barra className="w-4/5" />
                 </div>
-                <Barra className="w-1/4" />
-                <Barra className="w-4/5" />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="col-span-2 grid grid-cols-2 gap-2 xl:col-span-1 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:self-center xl:pl-4">
                   <BarraBoton />
                   <BarraBoton />
                 </div>

@@ -28,13 +28,13 @@ export function EsqueletoFiado({ primera }: { primera: boolean }) {
         </span>
       </div>
       <Barra />
-      <span className="py-0.5">
+      <span className="py-0.5 text-[13px]">
         <Barra className="w-2/5" />
       </span>
       <div>
         <Barra className="w-4/5" />
-        {/* En tarjetas angostas, la fecha ocupa dos renglones */}
-        <div className="min-[85rem]:hidden">
+        {/* En las de PC angostas, la fecha ocupa dos renglones */}
+        <div className="text-[13px] max-lg:hidden min-[85rem]:hidden">
           <Barra className="w-2/5" />
         </div>
       </div>
@@ -69,18 +69,26 @@ export function TarjetaFiado({ fiado }: { fiado: FiadoListado }) {
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${COLORES[estado]}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-bold ${COLORES[estado]}`}
         >
           {estado === 'anulado' && <Icono nombre="anulado" tamano={16} />}
           {estado === 'parcial' ? ESTADO.parcial(formatearSoles(falta)) : ESTADO[estado]}
         </span>
-        {editado && <span className="text-secundario">{ESTADO.editado}</span>}
+        {editado && (
+          <span className="rounded-full border border-borde-control px-2.5 py-0.5 text-[13px] font-semibold text-secundario">
+            {ESTADO.editado}
+          </span>
+        )}
       </div>
       {anulado && <p className="wrap-anywhere">{T.anulado(anulado.motivo)}</p>}
       <p>
-        {formatearFechaHora(fiado.fechaCompra)}{' '}
-        <span className="whitespace-nowrap text-secundario">
-          · {ESTADO.anotado(formatearFechaCorta(fiado.registradoEn))}
+        {/* Si no cabe en un renglón, el punto se queda al final del primero */}
+        <span className="whitespace-nowrap">
+          {formatearFechaHora(fiado.fechaCompra)}{' '}
+          <span className="text-[13px] text-secundario">·</span>
+        </span>{' '}
+        <span className="text-[13px] whitespace-nowrap text-secundario">
+          {ESTADO.anotado(formatearFechaCorta(fiado.registradoEn))}
         </span>
       </p>
       <div className="mt-auto grid auto-cols-fr grid-flow-col gap-2 text-center *:px-2">

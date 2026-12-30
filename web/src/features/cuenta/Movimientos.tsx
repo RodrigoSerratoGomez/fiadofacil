@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Cliente, Movimiento } from '../../api';
 import { TEXTOS } from '../../textos';
@@ -12,6 +12,21 @@ import { leerVista, movimientosDe, VISTAS, type Vista } from './vistas';
 const T = TEXTOS.cuenta;
 
 const VENTANAS = { editar: VentanaEditar, anular: VentanaAnular, cambios: VentanaCambios };
+
+/** Lo que mide el margen de los lados. */
+const MARGEN = 16;
+
+/**
+ * El navegador da por vista una pestaña que asoma: la que recibe el foco con el teclado se ve entera (N-7).
+ * Al tocarla no se mueve: el clic caería fuera.
+ */
+function mostrarEntera({ currentTarget: barra, target }: FocusEvent<HTMLElement>) {
+  if (!target.matches(':focus-visible')) return;
+  const { left, right } = barra.getBoundingClientRect();
+  const pestana = target.getBoundingClientRect();
+  if (pestana.left < left) barra.scrollLeft += pestana.left - left - MARGEN;
+  else if (pestana.right > right) barra.scrollLeft += pestana.right - right + MARGEN;
+}
 
 interface Props {
   cliente: Pick<Cliente, 'id' | 'nombre'>;
@@ -45,6 +60,7 @@ export function Movimientos({ cliente, movimientos }: Props) {
       <nav
         ref={pestanas}
         aria-label={T.pestanas.nombre}
+        onFocus={mostrarEntera}
         // La línea de abajo es una sombra interior: con un borde, las pestañas sobresalían 1 px para
         // taparlo y se podían desplazar en vertical
         className="-mx-4 flex gap-0.5 overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_var(--borde)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"

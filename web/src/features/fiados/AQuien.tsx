@@ -85,7 +85,10 @@ export function AQuien({ alCrear, alCerrar }: Props) {
         value={texto}
         onChange={({ target }) => setTexto(target.value)}
       />
-      <p role="status" className="font-semibold wrap-anywhere text-secundario empty:-mt-3.5">
+      <p
+        role="status"
+        className="text-sm font-semibold wrap-anywhere text-secundario empty:-mt-3.5"
+      >
         {encabezado()}
       </p>
       {!data && !error && <Esqueleto />}

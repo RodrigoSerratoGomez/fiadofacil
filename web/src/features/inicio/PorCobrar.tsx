@@ -1,6 +1,6 @@
 import { formatearSoles } from '@fiadofacil/shared';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useId, useRef } from 'react';
+import { useCallback, useId, useRef } from 'react';
 import { Link } from 'react-router';
 import { api, type FiadoListado, type Resumen } from '../../api';
 import { formatearDia } from '../../app/formato';
@@ -81,6 +81,13 @@ export function PorCobrar({
   const esPc = useEsPc();
   const visibles = esPc ? VISIBLES.pc : VISIBLES.celular;
   const asoma = items[visibles];
+  // Al cruzar el corte de PC, la 6.ª tarjeta o «Ver más» desaparecen: el foco pasa al bloque (N-7)
+  const alQuitar = useCallback(
+    (nodo: HTMLElement | null) => () => {
+      if (nodo?.contains(document.activeElement)) bloque.current?.focus();
+    },
+    [],
+  );
 
   const mostrar = () => {
     if (!data && error)
@@ -112,7 +119,7 @@ export function PorCobrar({
     return (
       <ul className={CUADRICULA}>
         {items.slice(0, visibles).map((fiado) => (
-          <li key={fiado.id} className="grid min-w-0">
+          <li key={fiado.id} ref={alQuitar} className="grid min-w-0">
             <Link to={`/clientes/${fiado.cliente.id}`} className={TARJETA}>
               <Fiado fiado={fiado} />
             </Link>
@@ -146,12 +153,14 @@ export function PorCobrar({
       </h2>
       <div className="min-w-0">{mostrar()}</div>
       {data && data.total > visibles && (
-        <Link
-          to="/fiados"
-          className="flex min-h-11 items-center justify-center rounded-[10px] bg-superficie-2 px-3 font-semibold max-lg:mt-2 lg:min-w-50 lg:self-center"
-        >
-          {T.verMas}
-        </Link>
+        <div ref={alQuitar} className="grid max-lg:mt-2 lg:justify-center">
+          <Link
+            to="/fiados"
+            className="flex min-h-11 items-center justify-center rounded-[10px] bg-superficie-2 px-3 font-semibold lg:min-w-50"
+          >
+            {T.verMas}
+          </Link>
+        </div>
       )}
     </section>
   );

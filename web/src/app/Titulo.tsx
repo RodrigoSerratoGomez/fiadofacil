@@ -10,7 +10,7 @@ export function Titulo({ children, contexto }: { children: ReactNode; contexto?:
       >
         {children}
       </h1>
-      {contexto && <p className="text-base text-secundario">{contexto}</p>}
+      {contexto && <p className="text-[15px] text-secundario">{contexto}</p>}
     </div>
   );
 }

@@ -94,7 +94,7 @@ export function MisClientes() {
               <Icono nombre="mas" tamano={26} />
             </span>
             <span className="text-[19px] font-extrabold">{T.nuevo}</span>
-            <span className="text-secundario">{T.sinClientes}</span>
+            <span className="text-[15px] text-secundario">{T.sinClientes}</span>
           </button>
         </div>
       );
@@ -148,7 +148,7 @@ export function MisClientes() {
         {!sinClientes && (
           <>
             {botonNuevo('max-lg:hidden')}
-            <div className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-[2fr_2fr_auto] lg:items-end lg:rounded-[14px] lg:border lg:border-borde lg:bg-superficie lg:px-4 lg:py-3.5">
+            <div className="flex flex-col gap-3 lg:col-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] xl:grid-cols-[2fr_2fr_auto] lg:items-end lg:rounded-[14px] lg:border lg:border-borde lg:bg-superficie lg:px-4 lg:py-3.5">
               <Campo
                 etiqueta={T.buscador.etiqueta}
                 placeholder={T.buscador.marcador}
@@ -175,13 +175,13 @@ export function MisClientes() {
       </div>
 
       <div ref={resultado} tabIndex={-1} className="relative flex flex-col gap-3 rounded-xl">
-        {/* Flota sobre la lista atenuada para que nada salte */}
+        {/* Flota sobre la lista atenuada, y vacío tampoco ocupa lugar, para que nada salte */}
         <p
           role="status"
           className={
             actualizando
               ? 'absolute top-2 left-1/2 z-1 -translate-x-1/2 rounded-full border border-borde bg-superficie px-4 py-1.5 font-semibold'
-              : ''
+              : 'absolute'
           }
         >
           {actualizando ? TEXTOS.actualizando : ''}

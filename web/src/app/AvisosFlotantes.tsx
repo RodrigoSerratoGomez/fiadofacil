@@ -75,6 +75,7 @@ function Flotante({ aviso }: { aviso: AvisoVisible }) {
   return (
     <div
       ref={ref}
+      data-aviso
       className={`pointer-events-auto flex flex-col gap-2 rounded-[10px] border p-2 shadow-lg ${color}`}
     >
       <div className="flex items-start gap-1">
@@ -110,15 +111,69 @@ function Flotante({ aviso }: { aviso: AvisoVisible }) {
   );
 }
 
+/** Si los avisos tapan lo que tiene el foco o su etiqueta, la página baja lo justo (N-7). */
+function descubrirLoEnfocado(contenedor: HTMLElement | null) {
+  const conFoco = document.activeElement;
+  // Una ventana se ve encima de los avisos: la página de atrás no se mueve
+  if (
+    !contenedor ||
+    !conFoco?.matches('main :is(a, button, input, select)') ||
+    conFoco.closest('dialog')
+  )
+    return;
+  const { top, bottom, left, right } = conFoco.getBoundingClientRect();
+  const etiqueta = conFoco instanceof HTMLInputElement && conFoco.labels?.[0];
+  const desde = etiqueta ? Math.min(top, etiqueta.getBoundingClientRect().top) : top;
+  // Cuenta lo que se ve de cada aviso, no el margen transparente que los rodea
+  const tapado = [...contenedor.querySelectorAll('[data-aviso]')].some((nodo) => {
+    const aviso = nodo.getBoundingClientRect();
+    return desde < aviso.bottom && bottom > aviso.top && left < aviso.right && right > aviso.left;
+  });
+  if (tapado) window.scrollBy(0, desde - contenedor.getBoundingClientRect().bottom);
+}
+
 /** Debajo de la barra superior, o en la esquina superior derecha en PC, y encima del contenido (E2.3 §5). */
 export function AvisosFlotantes() {
   const { avisos } = useAvisos();
+  const contenedor = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (avisos.length === 0) return;
+    const descubrir = () => descubrirLoEnfocado(contenedor.current);
+    // Lo que ya tenía el foco, como Monto después de anotar
+    descubrir();
+    // Y lo que lo reciba mientras se ven, cuando el navegador ya lo trajo a la pantalla
+    let cuadro = 0;
+    // Al pulsar con el ratón o el dedo no se mueve nada hasta el clic: caería fuera. No sirve
+    // `:focus-visible`: con Shift+Tab, Chromium no lo da en el campo de fecha
+    let pulsado = false;
+    const alPulsar = () => (pulsado = true);
+    // Después del clic, el foco lo pone la app, como en Monto si falta. En la captura: antes que ella
+    const alSoltar = () => (pulsado = false);
+    const alEnfocar = () => {
+      cancelAnimationFrame(cuadro);
+      if (!pulsado) cuadro = requestAnimationFrame(descubrir);
+    };
+    document.addEventListener('pointerdown', alPulsar, true);
+    document.addEventListener('click', alSoltar, true);
+    document.addEventListener('keydown', alSoltar, true);
+    document.addEventListener('focusin', alEnfocar);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      document.removeEventListener('pointerdown', alPulsar, true);
+      document.removeEventListener('click', alSoltar, true);
+      document.removeEventListener('keydown', alSoltar, true);
+      document.removeEventListener('focusin', alEnfocar);
+    };
+  }, [avisos]);
   const deTipo = (tipo: Aviso['tipo']) =>
     avisos.flatMap((aviso) =>
       aviso.tipo === tipo ? [<Flotante key={aviso.id} aviso={aviso} />] : [],
     );
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-14 z-20 mx-auto flex max-w-120 flex-col gap-2 p-2 lg:top-0 lg:left-auto lg:mx-0 lg:w-120 lg:p-4">
+    <div
+      ref={contenedor}
+      className="pointer-events-none fixed inset-x-0 top-14 z-20 mx-auto flex max-w-120 flex-col gap-2 p-2 lg:top-0 lg:left-auto lg:mx-0 lg:w-120 lg:p-4"
+    >
       {deTipo('error')}
       {/* Siempre está: el lector de pantalla anuncia lo que entra (N-7) */}
       <div role="status" className="flex flex-col gap-2">

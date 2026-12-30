@@ -36,7 +36,7 @@ export function VentanaCambios({ movimiento: { descripcion, cambios }, alCerrar 
               key={i}
               className="flex flex-col gap-0.5 border-l-3 border-borde-control py-0.5 pl-3 wrap-anywhere"
             >
-              <span className="text-secundario">{formatearFechaCorta(cambio.en)}</span>
+              <span className="text-[13px] text-secundario">{formatearFechaCorta(cambio.en)}</span>
               <span>
                 <strong>{CAMPOS[cambio.campo]}:</strong> {anterior} → {nuevo}
               </span>

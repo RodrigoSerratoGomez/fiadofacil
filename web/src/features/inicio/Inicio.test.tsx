@@ -184,6 +184,38 @@ describe('C-04 · Inicio con datos', () => {
     expect(window.location.pathname).toBe('/fiados');
   });
 
+  it.each([
+    ['la 6.ª tarjeta', 'pc', 'celular', /^Cliente 6 /, 6],
+    ['«Ver más»', 'celular', 'pc', 'Ver más', 6],
+  ] as const)(
+    'si %s tenía el foco y desaparece al cambiar el ancho, pasa al bloque',
+    async (_, antes, despues, name, total) => {
+      pantalla(antes);
+      fiados = () => pagina(total);
+      abrir();
+      const quitado = await contenido().findByRole('link', { name });
+      act(() => quitado.focus());
+      act(() => pantalla(despues));
+      expect(quitado.isConnected).toBe(false);
+      expect(document.activeElement).toBe(
+        contenido().getByRole('region', { name: 'Por cobrar, lo último anotado' }),
+      );
+    },
+  );
+
+  it('al cambiar el ancho, lo que sigue ahí conserva el foco', async () => {
+    fiados = () => pagina(7);
+    abrir();
+    const verMas = await contenido().findByRole('link', { name: 'Ver más' });
+    for (const queda of [verMas, enlace('Mis clientes'), await enlaceDeFiado(1)]) {
+      act(() => queda.focus());
+      for (const cual of ['pc', 'celular'] as const) {
+        act(() => pantalla(cual));
+        expect(document.activeElement).toBe(queda);
+      }
+    }
+  });
+
   it('la tarjeta corta: lo que falta, la descripción y el estado con la fecha de la compra', async () => {
     const parcial = { monto: 2500, cubierto: 500, falta: 2000, estado: 'parcial' } as const;
     fiados = () => ({ ...pagina(0), total: 2, items: [fiado(1, parcial), fiado(2)] });

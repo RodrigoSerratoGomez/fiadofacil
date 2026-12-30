@@ -9,10 +9,9 @@ import { A_CLIENTES, A_FIADOS } from './rutas';
 
 const T = TEXTOS.inicio.resumen;
 
-// Filas iguales: los números quedan a la misma altura aunque una etiqueta ocupe dos líneas.
 // En PC, el primero crece con su monto en vez de cortarlo
 const CUADRICULA =
-  'grid auto-rows-fr grid-cols-2 gap-2 lg:grid-cols-[minmax(max-content,1fr)_repeat(3,minmax(0,1fr))] lg:gap-3';
+  'grid grid-cols-2 gap-2 lg:grid-cols-[minmax(max-content,1fr)_repeat(3,minmax(0,1fr))] lg:gap-3';
 const NUMERO =
   'flex flex-col justify-between gap-1.5 rounded-[14px] border px-3.5 py-3 lg:px-4.5 lg:py-4';
 const ANCHO = 'col-span-2 lg:col-span-1';
@@ -26,7 +25,7 @@ const VALOR_GRANDE =
 
 function Etiqueta({ children, enlace }: { children: ReactNode; enlace?: boolean }) {
   return (
-    <span className="flex justify-between gap-1 leading-[1.3]">
+    <span className="flex justify-between gap-1 text-sm leading-[1.3] lg:text-[15px]">
       {children}
       {enlace && <span aria-hidden="true">›</span>}
     </span>
@@ -37,8 +36,13 @@ function Cargando() {
   return (
     <div role="status" className={CUADRICULA}>
       {[ANCHO, '', '', `${ANCHO} ${EN_LINEA}`].map((ancho, i) => (
-        <div key={i} className={`min-h-25 lg:max-[85rem]:min-h-30 ${NUMERO} ${NEUTRO} ${ancho}`}>
-          <span className="flex-1 leading-[1.3]">{i === 0 ? <TextoCargando /> : <Barra />}</span>
+        <div
+          key={i}
+          className={`${i % 3 ? 'max-lg:min-h-24' : ''} lg:max-xl:min-h-28 ${NUMERO} ${NEUTRO} ${ancho}`}
+        >
+          <span className="flex-1 text-sm leading-[1.3] lg:text-[15px]">
+            {i === 0 ? <TextoCargando /> : <Barra />}
+          </span>
           <span className={`${i === 0 ? VALOR_GRANDE : VALOR} ${i === 3 ? 'max-lg:w-1/5' : ''}`}>
             <Barra className={i === 3 ? 'w-full lg:w-2/5' : 'w-2/5'} />
           </span>

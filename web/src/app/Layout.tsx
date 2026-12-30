@@ -76,7 +76,7 @@ export function Layout() {
             key={icono}
             to={a}
             end={a === '/'}
-            className="group flex flex-col items-center justify-center gap-0.5 text-base text-secundario aria-[current=page]:font-extrabold aria-[current=page]:text-tinta lg:min-h-11 lg:flex-row lg:justify-start lg:gap-2.5 lg:rounded-[10px] lg:px-3 lg:text-menu-tinta lg:aria-[current=page]:bg-acento lg:aria-[current=page]:text-sobre-acento"
+            className="group flex flex-col items-center justify-center gap-0.5 text-[13px] text-secundario lg:text-base aria-[current=page]:font-extrabold aria-[current=page]:text-tinta lg:min-h-11 lg:flex-row lg:justify-start lg:gap-2.5 lg:rounded-[10px] lg:px-3 lg:text-menu-tinta lg:aria-[current=page]:bg-acento lg:aria-[current=page]:text-sobre-acento"
           >
             <span className="flex h-8 w-14 items-center justify-center rounded-full group-aria-[current=page]:bg-acento group-aria-[current=page]:text-sobre-acento lg:size-auto">
               <Icono nombre={icono} />

@@ -8,6 +8,11 @@ import { Tarjeta } from '../../ui/Tarjeta';
 
 const T = TEXTOS.clientes;
 
+/** En PC angosta, el saldo va en su propio renglón, a la derecha: al lado partiría el nombre. */
+const ENCABEZADO =
+  'flex items-start justify-between gap-x-2 lg:max-xl:flex-col lg:max-xl:items-stretch';
+const SALDO = 'lg:max-xl:w-full lg:max-xl:text-right';
+
 /** La fecha que acompaña al saldo (RN-22). */
 function fechaDelCliente({ saldo, ultimoMovimientoEn, saldadaEl, sinMovimientos }: ClienteListado) {
   if (sinMovimientos) return T.sinMovimientos;
@@ -19,16 +24,18 @@ function fechaDelCliente({ saldo, ultimoMovimientoEn, saldadaEl, sinMovimientos 
 export function EsqueletoCliente({ primera }: { primera: boolean }) {
   return (
     <Tarjeta role="presentation">
-      <div className="flex justify-between gap-2">
+      <div className={ENCABEZADO}>
         <div className="flex flex-1 flex-col gap-0.5">
           <span className="text-[17px] lg:text-lg">{primera ? <TextoCargando /> : <Barra />}</span>
           <Barra className="w-2/5" />
         </div>
-        <span className="w-1/4 text-[17px] lg:text-lg">
-          <Barra className="w-full" />
+        <span className={`w-1/4 text-[17px] lg:text-lg ${SALDO}`}>
+          <Barra className="w-full lg:max-xl:ml-auto lg:max-xl:w-1/2" />
         </span>
       </div>
-      <Barra className="w-4/5" />
+      <div className="text-sm lg:max-xl:text-[13px]">
+        <Barra className="w-4/5" />
+      </div>
       <div className="mt-auto grid grid-cols-2 gap-2">
         <BarraBoton />
         <BarraBoton />
@@ -43,17 +50,19 @@ export function TarjetaCliente({ cliente }: { cliente: ClienteListado }) {
   const estado = saldo > 0 ? T.debe(formatearSoles(saldo)) : !sinMovimientos && T.alDia;
   return (
     <Tarjeta>
-      <div className="flex items-start justify-between gap-2">
+      <div className={ENCABEZADO}>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-[17px] font-bold wrap-anywhere lg:text-lg">{nombre}</h2>
           <span className="text-secundario">{formatearCelular(celular)}</span>
         </div>
         {estado && (
-          <span className="text-[17px] font-extrabold whitespace-nowrap lg:text-lg">{estado}</span>
+          <span className={`text-[17px] font-extrabold whitespace-nowrap lg:text-lg ${SALDO}`}>
+            {estado}
+          </span>
         )}
       </div>
-      <p className="text-secundario">{fechaDelCliente(cliente)}</p>
-      <div className="mt-auto grid grid-cols-2 gap-2 *:px-2">
+      <p className="text-sm text-secundario lg:max-xl:text-[13px]">{fechaDelCliente(cliente)}</p>
+      <div className="mt-auto grid grid-cols-2 gap-2 text-center *:px-2 lg:max-xl:gap-1.5 lg:max-xl:*:px-0">
         <EnlaceBoton to={`/clientes/${id}`} aria-label={T.de(T.verCuenta, nombre)}>
           {T.verCuenta}
         </EnlaceBoton>

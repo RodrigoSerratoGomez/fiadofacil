@@ -21,7 +21,7 @@ const COLORES = {
 function Etiqueta({ color, children }: { color: keyof typeof COLORES; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${COLORES[color]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-bold ${COLORES[color]}`}
     >
       {children}
     </span>
@@ -47,6 +47,11 @@ function Estado({ movimiento: { anulado, estado, falta, medio } }: { movimiento:
   return etiquetaMedio;
 }
 
+/** Descripción y monto arriba, y lo demás debajo. En PC, el monto y los botones van a la
+ * derecha, y los botones ocupan siempre lo mismo: el monto queda en una sola columna. */
+export const EN_PC =
+  'grid! grid-cols-[minmax(0,1fr)_auto] items-baseline xl:grid-cols-[minmax(0,1fr)_auto_11.5rem] xl:gap-x-0';
+
 export type NombreVentana = 'editar' | 'anular' | 'cambios';
 
 interface Props {
@@ -68,42 +73,49 @@ export function TarjetaMovimiento({ movimiento, alAbrir }: Props) {
     onClick: ({ currentTarget }: { currentTarget: HTMLElement }) => alAbrir(ventana, currentTarget),
   });
   return (
-    <Tarjeta>
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className={`min-w-0 text-[17px] font-bold wrap-anywhere ${tachado}`}>
-          {anulado && `${TEXTOS.anotar.tipo.opciones[tipo]} · `}
-          {descripcion}
-        </h2>
-        <span className={`text-[17px] font-extrabold whitespace-nowrap lg:text-lg ${tachado}`}>
-          {tipo === 'pago' && '− '}
-          {formatearSoles(monto)}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Estado movimiento={movimiento} />
-        {cambios.length > 0 && (
-          <span className="flex items-center gap-1 text-secundario">
-            {T.editado} ·
-            <button
-              type="button"
-              className="min-h-11 px-1 font-bold text-tinta underline underline-offset-2"
-              {...boton('cambios', T.verCambios(cambios.length))}
-            />
+    <Tarjeta className={EN_PC}>
+      <h2 className={`min-w-0 text-[17px] font-bold wrap-anywhere ${tachado}`}>
+        {anulado && `${TEXTOS.anotar.tipo.opciones[tipo]} · `}
+        {descripcion}
+      </h2>
+      <span
+        className={`text-right text-[17px] font-extrabold whitespace-nowrap lg:text-lg xl:row-span-2 xl:self-center xl:pl-4 ${tachado}`}
+      >
+        {tipo === 'pago' && '− '}
+        {formatearSoles(monto)}
+      </span>
+      <div className="col-span-2 flex flex-col gap-2 xl:col-span-1 xl:row-start-2 xl:gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Estado movimiento={movimiento} />
+          {cambios.length > 0 && (
+            <span className="flex items-center gap-1 text-secundario">
+              <span className="text-[13px]">{T.editado} ·</span>
+              <button
+                type="button"
+                className="min-h-11 px-1 text-base font-bold text-tinta underline underline-offset-2"
+                {...boton('cambios', T.verCambios(cambios.length))}
+              />
+            </span>
+          )}
+        </div>
+        {anulado && (
+          <p className="wrap-anywhere">{T.anuladoEl(formatearDia(anulado.en), anulado.motivo)}</p>
+        )}
+        <p>
+          {/* Si no cabe en un renglón, el punto se queda al final del primero */}
+          <span className="whitespace-nowrap">
+            {formatearFechaHora(fechaCompra)} <span className="text-[13px] text-secundario">·</span>
+          </span>{' '}
+          <span className="text-[13px] whitespace-nowrap text-secundario">
+            {T.anotado(formatearFechaCorta(registradoEn))}
           </span>
+        </p>
+        {estado === 'parcial' && (
+          <p className="text-sm text-secundario">{ERRORES.FIADO_CON_PAGOS.mensaje}</p>
         )}
       </div>
-      {anulado && (
-        <p className="wrap-anywhere">{T.anuladoEl(formatearDia(anulado.en), anulado.motivo)}</p>
-      )}
-      <p>
-        {formatearFechaHora(fechaCompra)}{' '}
-        <span className="whitespace-nowrap text-secundario">
-          · {T.anotado(formatearFechaCorta(registradoEn))}
-        </span>
-      </p>
-      {estado === 'parcial' && <p className="text-secundario">{ERRORES.FIADO_CON_PAGOS.mensaje}</p>}
       {seAnula && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="col-span-2 grid grid-cols-2 gap-2 xl:col-span-1 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:flex xl:justify-end xl:self-center xl:pl-4 xl:*:px-3.5">
           {seEdita && <Boton variante="secundario" {...boton('editar', T.editar)} />}
           <Boton variante="peligro" {...boton('anular', T.anular)} />
         </div>

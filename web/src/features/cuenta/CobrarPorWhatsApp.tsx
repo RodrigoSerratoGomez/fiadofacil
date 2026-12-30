@@ -22,7 +22,7 @@ export function CobrarPorWhatsApp({ cuenta }: { cuenta: CuentaCliente }) {
       to={enlaceDeCobro(cuenta)}
       target="_blank"
       rel="noopener noreferrer"
-      className="min-h-12 font-bold! lg:min-h-11"
+      className="mt-2 min-h-12 px-3! font-bold! lg:min-h-11"
     >
       <Icono nombre="whatsapp" tamano={20} />
       {TEXTOS.cuenta.cobrarPorWhatsApp}

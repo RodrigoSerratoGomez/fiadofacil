@@ -183,13 +183,13 @@ export function MisFiados() {
       )}
 
       <div ref={resultado} tabIndex={-1} className="relative flex flex-col gap-3 rounded-xl">
-        {/* Flota sobre la lista atenuada para que nada salte */}
+        {/* Flota sobre la lista atenuada, y vacío tampoco ocupa lugar, para que nada salte */}
         <p
           role="status"
           className={
             actualizando
               ? 'absolute top-2 left-1/2 z-1 -translate-x-1/2 rounded-full border border-borde bg-superficie px-4 py-1.5 font-semibold'
-              : ''
+              : 'absolute'
           }
         >
           {actualizando ? TEXTOS.actualizando : ''}
