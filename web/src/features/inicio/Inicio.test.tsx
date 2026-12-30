@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FiadoListado, PaginaFiados, Resumen } from '../../api';
 import { App } from '../../app/App';
+import { pantalla } from '../../pruebas/pantalla';
 import { retener } from '../../pruebas/retener';
 import '../../pruebas/ventanas';
 import { hoyEnLima, useHoyEnLima } from './hoyEnLima';
@@ -31,12 +32,13 @@ const fiado = (id: number, datos: Partial<FiadoListado> = {}): FiadoListado => (
   anulado: null,
   ...datos,
 });
-const pagina = (cuantos: number): PaginaFiados => ({
-  items: Array.from({ length: cuantos }, (_, i) => fiado(i + 1)),
+/** Como el API: `total` los cuenta todos, pero llegan 6 como máximo. */
+const pagina = (total: number): PaginaFiados => ({
+  items: Array.from({ length: Math.min(total, 6) }, (_, i) => fiado(i + 1)),
   filtroCliente: null,
   pagina: 1,
   porPagina: 6,
-  total: cuantos,
+  total,
 });
 const FALLO = { error: { codigo: 'ERROR_INTERNO', mensaje: 'P2002 en /api' } };
 
@@ -59,6 +61,7 @@ const servidor = setupServer(
 );
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
+  pantalla('celular');
   servidor.use(
     http.get('*/api/clientes', () =>
       HttpResponse.json({ items: [], pagina: 1, porPagina: 5, total: 0, totalSinFiltro: 0 }),
@@ -70,6 +73,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   servidor.resetHandlers();
 });
 afterAll(() => servidor.close());
@@ -81,6 +85,10 @@ const abrir = () => {
 const contenido = () => within(screen.getByRole('main'));
 const enlace = (name: string | RegExp) => contenido().getByRole('link', { name });
 const lista = () => contenido().findByRole('list');
+const adondeLlevan = async () =>
+  within(await lista())
+    .getAllByRole('link')
+    .map((tarjeta) => tarjeta.getAttribute('href'));
 const TODO_AL_DIA = 'No hay fiados por cobrar. ¡Todo al día!';
 const PRIMER_CLIENTE = 'Empieza registrando a tu primer cliente';
 const REVISA = 'Revisa tu conexión e inténtalo de nuevo.';
@@ -101,7 +109,7 @@ describe('C-04 · Inicio con datos', () => {
     expect(porCerrar.parentElement?.parentElement?.textContent).toBe('Cuentas por cerrar6');
   });
 
-  it('C-04: 5 fiados por cobrar, y el 6.º asoma sin recibir el foco con Tab', async () => {
+  it('C-04: pide 6 y, en el celular, enlaza 5 y el 6.º asoma cortado', async () => {
     abrir();
     await enlaceDeFiado(1);
     expect(Object.fromEntries(pedidos.fiados[0] ?? [])).toEqual({
@@ -109,35 +117,71 @@ describe('C-04 · Inicio con datos', () => {
       orden: 'recientes',
       porPagina: '6',
     });
-    const tarjetas = within(await lista()).getAllByRole('link');
-    expect(tarjetas.map((t) => t.getAttribute('href'))).toEqual(
-      [101, 102, 103, 104, 105].map((id) => `/clientes/${id}`),
-    );
-    const sexto = contenido().getByText('Cliente 6');
-    expect(sexto.closest('[aria-hidden="true"]')).not.toBeNull();
-
-    // Una vuelta completa con Tab: pasa por las 5 tarjetas y «Ver más», nunca por el 6.º
-    await contenido().findByText('S/ 1,245.50');
-    const vistos: (Element | null)[] = [];
-    do {
-      await userEvent.tab();
-      vistos.push(document.activeElement);
-    } while (document.activeElement !== document.body && vistos.length < 50);
-    expect(vistos.at(-1)).toBe(document.body);
-    expect(vistos).toEqual(expect.arrayContaining([...tarjetas, enlace('Ver más')]));
-    expect(vistos.some((e) => e !== document.body && e?.contains(sexto))).toBe(false);
+    expect(await adondeLlevan()).toEqual([101, 102, 103, 104, 105].map((id) => `/clientes/${id}`));
+    expect(contenido().getByText('Cliente 6').closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('C-04: «Ver más» lleva a /fiados', async () => {
+  it('C-04: en PC, la 6.ª tarjeta va completa y con su enlace', async () => {
+    pantalla('pc');
+    abrir();
+    await enlaceDeFiado(6);
+    expect(await adondeLlevan()).toEqual(
+      [101, 102, 103, 104, 105, 106].map((id) => `/clientes/${id}`),
+    );
+    expect((await lista()).querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
+  const NUMEROS = ['Por cobrar', 'Clientes que deben', 'Fiados sin pagar del todo'];
+  const ACCESOS = ['Mis clientes', 'Mis fiados', 'Nuevo fiado'];
+  const fiadosHasta = (n: number) => Array.from({ length: n }, (_, i) => `Cliente ${i + 1}`);
+  it.each([
+    // El 6.º asoma, pero no recibe el foco
+    ['celular', [...NUMEROS, ...ACCESOS, ...fiadosHasta(5), 'Ver más']],
+    ['pc', [...ACCESOS, ...NUMEROS, ...fiadosHasta(6), 'Ver más']],
+  ] as const)('C-04: en %s, Tab sigue el orden que se ve', async (cual, esperado) => {
+    pantalla(cual);
+    fiados = () => pagina(7);
+    abrir();
+    await enlaceDeFiado(1);
+    await contenido().findByText('S/ 1,245.50');
+    const vistos: string[] = [];
+    for (let i = 0; i < 50; i++) {
+      await userEvent.tab();
+      const { activeElement } = document;
+      if (activeElement === document.body) break;
+      if (screen.getByRole('main').contains(activeElement))
+        vistos.push(activeElement?.textContent ?? '');
+    }
+    expect(vistos).toHaveLength(esperado.length);
+    esperado.forEach((texto, i) => expect(vistos[i]?.startsWith(texto)).toBe(true));
+  });
+
+  it.each([
+    ['celular', 5, false],
+    ['celular', 6, true],
+    ['celular', 7, true],
+    ['pc', 5, false],
+    ['pc', 6, false],
+    ['pc', 7, true],
+  ] as const)('C-04: en %s, con %i por cobrar, ¿sale «Ver más»? %s', async (cual, total, sale) => {
+    pantalla(cual);
+    fiados = () => pagina(total);
+    abrir();
+    const tarjetas = await lista();
+    expect(tarjetas.children).toHaveLength(Math.min(total, 6));
+    const verMas = contenido().queryByRole('link', { name: 'Ver más' });
+    expect(verMas !== null).toBe(sale);
+    // Debajo de las tarjetas
+    if (verMas)
+      expect(tarjetas.compareDocumentPosition(verMas)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each(['celular', 'pc'] as const)('C-04: en %s, «Ver más» lleva a /fiados', async (cual) => {
+    pantalla(cual);
+    fiados = () => pagina(7);
     abrir();
     await userEvent.click(await contenido().findByRole('link', { name: 'Ver más' }));
     expect(window.location.pathname).toBe('/fiados');
-  });
-
-  it('con 5 no asoma ninguno', async () => {
-    fiados = () => pagina(5);
-    abrir();
-    expect((await lista()).children).toHaveLength(5);
   });
 
   it('la tarjeta corta: lo que falta, la descripción y el estado con la fecha de la compra', async () => {

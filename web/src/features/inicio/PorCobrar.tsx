@@ -8,12 +8,13 @@ import { TEXTOS } from '../../textos';
 import { Boton } from '../../ui/Boton';
 import { Barra, ErrorDeCarga, TextoCargando, Vacio } from '../../ui/Estados';
 import { Icono } from '../../ui/Icono';
+import { useEsPc } from './useEsPc';
 
 const T = TEXTOS.inicio.porCobrar;
 
-const VISIBLES = 5;
-/** Uno más, para el que asoma (RN-33). */
-const PEDIDO = { estado: 'por-cobrar', orden: 'recientes', porPagina: VISIBLES + 1 } as const;
+/** En el celular se ven 5 y el 6.º asoma cortado (RN-33); en PC se ven los 6. */
+const VISIBLES = { celular: 5, pc: 6 };
+const PEDIDO = { estado: 'por-cobrar', orden: 'recientes', porPagina: VISIBLES.pc } as const;
 
 const CUADRICULA = 'grid gap-2 lg:grid-cols-3 lg:gap-3';
 const TARJETA =
@@ -43,10 +44,10 @@ function Fiado({ fiado }: { fiado: FiadoListado }) {
   );
 }
 
-function Cargando() {
+function Cargando({ tarjetas }: { tarjetas: number }) {
   return (
     <div role="status" className={CUADRICULA}>
-      {Array.from({ length: VISIBLES }, (_, i) => (
+      {Array.from({ length: tarjetas }, (_, i) => (
         <div key={i} className={TARJETA}>
           <div className="flex justify-between gap-2 text-[17px]">
             <span className="flex-1">{i === 0 ? <TextoCargando /> : <Barra />}</span>
@@ -62,7 +63,7 @@ function Cargando() {
   );
 }
 
-/** Los 5 últimos fiados por cobrar (RN-33). El resumen solo sirve para saber si ya hay clientes. */
+/** Los últimos fiados por cobrar (RN-33). El resumen solo sirve para saber si ya hay clientes. */
 export function PorCobrar({
   resumen,
   alNuevoFiado,
@@ -77,7 +78,9 @@ export function PorCobrar({
     queryFn: ({ signal }) => api.fiados(PEDIDO, signal),
   });
   const items = data?.items ?? [];
-  const asoma = items[VISIBLES];
+  const esPc = useEsPc();
+  const visibles = esPc ? VISIBLES.pc : VISIBLES.celular;
+  const asoma = items[visibles];
 
   const mostrar = () => {
     if (!data && error)
@@ -94,7 +97,7 @@ export function PorCobrar({
       );
     // Sin fiados, espera la primera respuesta del resumen para no cambiar de mensaje a la vista
     const primerResumen = resumen.isPending && resumen.errorUpdateCount === 0;
-    if (!data || (items.length === 0 && primerResumen)) return <Cargando />;
+    if (!data || (items.length === 0 && primerResumen)) return <Cargando tarjetas={visibles} />;
     if (items.length === 0)
       return resumen.data?.totalClientes === 0 ? (
         <Vacio titulo={T.sinClientes} />
@@ -108,7 +111,7 @@ export function PorCobrar({
       );
     return (
       <ul className={CUADRICULA}>
-        {items.slice(0, VISIBLES).map((fiado) => (
+        {items.slice(0, visibles).map((fiado) => (
           <li key={fiado.id} className="grid min-w-0">
             <Link to={`/clientes/${fiado.cliente.id}`} className={TARJETA}>
               <Fiado fiado={fiado} />
@@ -116,15 +119,15 @@ export function PorCobrar({
           </li>
         ))}
         {asoma && (
-          // Sin enlace: no recibe el foco. En el celular se corta; en PC queda atenuado
+          // Solo en el celular. Sin enlace: no recibe el foco
           <li
             aria-hidden="true"
-            className="relative h-10 min-w-0 overflow-hidden select-none max-lg:-mb-2 lg:h-auto"
+            className="relative -mb-2 h-10 min-w-0 overflow-hidden select-none"
           >
-            <div className={`opacity-50 ${TARJETA} lg:h-full`}>
+            <div className={`opacity-50 ${TARJETA}`}>
               <Fiado fiado={asoma} />
             </div>
-            <div className="absolute inset-0 bg-linear-to-b from-transparent to-fondo lg:bg-linear-to-r" />
+            <div className="absolute inset-0 bg-linear-to-b from-transparent to-fondo" />
           </li>
         )}
       </ul>
@@ -136,16 +139,16 @@ export function PorCobrar({
       ref={bloque}
       tabIndex={-1}
       aria-labelledby={idTitulo}
-      className="flex flex-col gap-2 rounded-xl lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-3"
+      className="flex flex-col gap-2 rounded-xl lg:gap-3"
     >
-      <h2 id={idTitulo} className="flex items-center text-lg font-bold lg:min-h-11 lg:text-[22px]">
+      <h2 id={idTitulo} className="text-lg font-bold lg:text-[22px]">
         {T.titulo}
       </h2>
-      <div className="min-w-0 lg:col-span-2">{mostrar()}</div>
-      {items.length > 0 && (
+      <div className="min-w-0">{mostrar()}</div>
+      {data && data.total > visibles && (
         <Link
           to="/fiados"
-          className="flex min-h-11 items-center justify-center rounded-[10px] bg-superficie-2 px-3 font-semibold max-lg:mt-2 lg:col-start-2 lg:row-start-1 lg:bg-transparent lg:font-bold lg:text-enlace lg:underline lg:underline-offset-2"
+          className="flex min-h-11 items-center justify-center rounded-[10px] bg-superficie-2 px-3 font-semibold max-lg:mt-2 lg:min-w-50 lg:self-center"
         >
           {T.verMas}
         </Link>

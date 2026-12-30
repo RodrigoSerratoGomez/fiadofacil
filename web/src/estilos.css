@@ -129,6 +129,13 @@
     outline-offset: 2px;
   }
 
+  /* En pantallas táctiles, el título de la pantalla recibe el foco al llegar, sin anillo (E2.3 §1) */
+  @media (hover: none) and (pointer: coarse) {
+    h1:focus-visible {
+      outline: none;
+    }
+  }
+
   /* En el celular, las barras de arriba y de abajo no tapan lo que tiene el foco (N-7) */
   @media (width < 64rem) {
     html {

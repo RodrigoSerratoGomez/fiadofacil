@@ -16,6 +16,12 @@ import { ContextoAvisos, useAvisos, type Aviso, type AvisoVisible } from './avis
 
 const EXITO_VISIBLE_MS = 5_000;
 
+/** Todo el contenedor va del color del aviso, también la ✕ (E2.3 §5). */
+const DE_TIPO = {
+  error: { Bloque: BloqueError, color: 'border-error bg-error-fondo text-error' },
+  exito: { Bloque: BloqueExito, color: 'border-pagado bg-pagado-fondo text-pagado' },
+};
+
 export function ProveedorAvisos({ children }: { children: ReactNode }) {
   const [avisos, setAvisos] = useState<readonly AvisoVisible[]>([]);
   const siguiente = useRef(0);
@@ -65,11 +71,11 @@ function Flotante({ aviso }: { aviso: AvisoVisible }) {
     };
   }, []);
 
-  const Bloque = tipo === 'error' ? BloqueError : BloqueExito;
+  const { Bloque, color } = DE_TIPO[tipo];
   return (
     <div
       ref={ref}
-      className="pointer-events-auto flex flex-col gap-2 rounded-[10px] border border-borde bg-superficie p-2 shadow-lg"
+      className={`pointer-events-auto flex flex-col gap-2 rounded-[10px] border p-2 shadow-lg ${color}`}
     >
       <div className="flex items-start gap-1">
         <div className="min-w-0 flex-1 wrap-anywhere">
@@ -79,7 +85,7 @@ function Flotante({ aviso }: { aviso: AvisoVisible }) {
           type="button"
           aria-label={TEXTOS.cerrar}
           onClick={quitar}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-secundario"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full"
         >
           <Icono nombre="cerrar" tamano={20} />
         </button>
@@ -104,7 +110,7 @@ function Flotante({ aviso }: { aviso: AvisoVisible }) {
   );
 }
 
-/** Debajo de la barra superior y encima del contenido, aunque se haya bajado en la pantalla (E2.3 §5). */
+/** Debajo de la barra superior, o en la esquina superior derecha en PC, y encima del contenido (E2.3 §5). */
 export function AvisosFlotantes() {
   const { avisos } = useAvisos();
   const deTipo = (tipo: Aviso['tipo']) =>
@@ -112,7 +118,7 @@ export function AvisosFlotantes() {
       aviso.tipo === tipo ? [<Flotante key={aviso.id} aviso={aviso} />] : [],
     );
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-14 z-20 mx-auto flex max-w-120 flex-col gap-2 p-2 lg:top-0 lg:left-65 lg:p-4">
+    <div className="pointer-events-none fixed inset-x-0 top-14 z-20 mx-auto flex max-w-120 flex-col gap-2 p-2 lg:top-0 lg:left-auto lg:mx-0 lg:w-120 lg:p-4">
       {deTipo('error')}
       {/* Siempre está: el lector de pantalla anuncia lo que entra (N-7) */}
       <div role="status" className="flex flex-col gap-2">

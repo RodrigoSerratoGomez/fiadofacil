@@ -45,7 +45,9 @@ export function Movimientos({ cliente, movimientos }: Props) {
       <nav
         ref={pestanas}
         aria-label={T.pestanas.nombre}
-        className="-mx-4 flex gap-0.5 overflow-x-auto border-b border-borde px-4 lg:mx-0 lg:flex-wrap lg:px-0"
+        // La línea de abajo es una sombra interior: con un borde, las pestañas sobresalían 1 px para
+        // taparlo y se podían desplazar en vertical
+        className="-mx-4 flex gap-0.5 overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_var(--borde)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
       >
         {(Object.keys(VISTAS) as Vista[]).map((opcion) => (
           <Link
@@ -55,7 +57,7 @@ export function Movimientos({ cliente, movimientos }: Props) {
             replace
             preventScrollReset
             aria-current={opcion === vista ? 'page' : undefined}
-            className="-mb-px flex min-h-11 shrink-0 items-center border-b-3 border-transparent px-2.5 whitespace-nowrap text-secundario -outline-offset-3 aria-[current=page]:border-tinta aria-[current=page]:font-extrabold aria-[current=page]:text-tinta"
+            className="flex min-h-11 shrink-0 items-center border-b-3 border-transparent px-2.5 whitespace-nowrap text-secundario -outline-offset-3 aria-[current=page]:border-tinta aria-[current=page]:font-extrabold aria-[current=page]:text-tinta"
           >
             {T.pestanas[opcion](movimientosDe(opcion, movimientos).length)}
           </Link>

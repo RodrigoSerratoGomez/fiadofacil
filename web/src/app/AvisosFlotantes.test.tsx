@@ -64,6 +64,20 @@ describe('Avisos flotantes (E2.3 §5)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each([
+    ['éxito uno', 'pagado'],
+    ['error', 'error'],
+  ])('«%s»: todo el contenedor va de su color, también la ✕', (cual, color) => {
+    pulsar(cual);
+    const cerrar = screen.getByRole('button', { name: 'Cerrar' });
+    const clases = cerrar.parentElement?.parentElement?.className.split(' ');
+    expect(clases).toEqual(
+      expect.arrayContaining([`bg-${color}-fondo`, `border-${color}`, `text-${color}`]),
+    );
+    // La ✕ no tiene color propio: hereda el del contenedor
+    expect(cerrar.className).not.toMatch(/text-|bg-/);
+  });
+
   it('cada aviso lleva su propia cuenta', () => {
     pulsar('éxito uno');
     pasar(3_000);

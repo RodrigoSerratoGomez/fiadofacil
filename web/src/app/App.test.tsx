@@ -4,7 +4,8 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pantalla } from '../pruebas/pantalla';
 import '../pruebas/ventanas';
 import { App } from './App';
 import { LimiteDeError } from './LimiteDeError';
@@ -39,11 +40,13 @@ const servidor = setupServer(
   ),
 );
 beforeAll(() => servidor.listen({ onUnhandledFrame: 'error' }));
+beforeEach(() => pantalla('celular'));
 afterAll(() => servidor.close());
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const abrir = (url: string) => {
