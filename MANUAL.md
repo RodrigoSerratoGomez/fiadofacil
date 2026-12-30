@@ -21,7 +21,7 @@ Este manual es para quien atiende la bodega. No hace falta saber de computadoras
 
 Abre el navegador y escribe la dirección que te dio la persona que instaló FiadoFácil. En la misma computadora donde está instalado es **http://localhost:3000**. No pide usuario ni contraseña.
 
-Si vas a instalarlo tú, los pasos están en el [README](README.md#cómo-levantarlo).
+Si vas a instalarlo tú, los pasos están en el [README del proyecto](https://github.com/RodrigoSerratoGomez/fiadofacil/blob/main/README.md#cómo-levantarlo).
 
 La primera vez verás 25 clientes de ejemplo, inventados, para que practiques sin miedo. En **Clientes** se muestran primero solo los que deben; para verlos a todos, elige «Todos».
 
@@ -125,18 +125,20 @@ Toca cualquiera de los tres primeros para ver su lista. Debajo está **Por cobra
 3. Se abre WhatsApp con el mensaje ya escrito.
 4. Léelo, cámbialo si quieres y envíalo tú.
 
-El mensaje se ve así:
+Por ejemplo, Rosa se llevó dos fiados, de S/ 20.00 y S/ 10.00, y ya pagó S/ 5.00. Su mensaje sale así:
 
 ```text
-Hola Mariano Melgar, tu cuenta es de S/ 30.00
-• 29/12 10 kg de papa, valor S/ 50.00, pagaste S/ 30.00
-• 29/12 2 kg de azúcar, valor S/ 10.00
-• Último pago: S/ 10.00 por Yape el 29/12
-Falta por pagar S/ 30.00
+Hola Rosa Quispe, tu cuenta es de S/ 25.00
+• 20/12 Arroz y aceite, valor S/ 20.00, pagaste S/ 5.00
+• 22/12 Pan y leche, valor S/ 10.00
+• Último pago: S/ 5.00 por Yape el 23/12
+Falta por pagar S/ 25.00
 ¡Gracias!
 ```
 
-Lleva hasta 10 fiados, los más antiguos primero. Si hay más, termina la lista con «y» y cuántos faltan. «Pagaste» sale solo en el fiado que está pagado a medias.
+El pago se descuenta del fiado más antiguo; por eso «pagaste» sale en el primero.
+
+El mensaje muestra hasta 10 fiados, empezando por el más antiguo. Si el cliente tiene 13, después del décimo dice «y 3 más». El total siempre incluye todos.
 
 **FiadoFácil nunca envía el mensaje solo.** Si el cliente no debe nada, el botón no aparece.
 
